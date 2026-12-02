@@ -1,13 +1,11 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.8.0
-// @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller.
+// @version      2.9.0
+// @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
-// @exclude      https://www.thecrag.com/es/escalar/*/topo*
-// @exclude      https://www.thecrag.com/en/climbing/*/topo*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
 // @run-at       document-end
 // @grant        none
@@ -322,40 +320,70 @@
      it is shown at TOPO_DISPLAY_SCALE screen px per unit. Idempotent: the
      original size is remembered on the PhotoTopo instance and only changed
      when the shown size changes (e.g. window resize). */
+  // topo editor pages (…/area/<id>/topo): only thin the drawing there, no
+  // grade/tick badges on top of the editing handles
+  const IS_TOPO_EDITOR = /\/topo\/?$/.test(location.pathname)
+
+  function thinTopo (topo) {
+    try {
+      const o = topo.options,
+        el = topo.$element?.[0],
+        svg = topo.$svg?.[0]
+      if (!o || !el || !svg || !el.isConnected) return
+      // leave overview photos that only outline sub-areas alone, so the
+      // area names stay readable
+      if (!Object.keys(topo.cache?.routes || {}).length) return
+      // While editing, theCrag's drag handles remember the scale they were
+      // created with, so never rescale a topo that is already being edited
+      // a second time (e.g. on window resize).
+      if (o.editable && topo.tmK) return
+      if (!topo.tmBase)
+        topo.tmBase = {
+          width: +o.width,
+          height: +o.height,
+          viewScale: +o.viewScale
+        }
+      const base = topo.tmBase
+      const shownWidth = el.getBoundingClientRect().width
+      if (!shownWidth || !base.width) return // hidden/not laid out yet
+      const k = Math.max(1, shownWidth / base.width / TOPO_DISPLAY_SCALE)
+      if (Math.abs(k - (topo.tmK || 1)) < 0.02) return
+      // Mouse positions and saved points are converted with the same
+      // width/viewScale we change here, so editing stays exact.
+      o.width = base.width * k
+      o.height = base.height * k
+      o.viewScale = base.viewScale * k
+      svg.setAttribute('viewBox', `0 0 ${o.width} ${o.height}`)
+      topo.tmK = k
+      if (o.editable && topo.rerender && topo.focus) {
+        topo.rerender()
+        topo.focus('select') // rebuild the editing handles at the new scale
+      } else {
+        topo.calcPaths()
+        topo.render(true)
+      }
+    } catch (e) {
+      console.warn('[Topo Enhancement] thinTopo failed', e)
+    }
+  }
+
   function thinTopos () {
     const PT = window.PhotoTopo
     if (!THIN_TOPO || !PT?.prototype?.shared?.topos) return
-    PT.prototype.shared.topos.forEach(topo => {
-      try {
-        const o = topo.options,
-          el = topo.$element?.[0],
-          svg = topo.$svg?.[0]
-        if (!o || !el || !svg || o.editable || !el.isConnected) return
-        // leave overview photos that only outline sub-areas alone, so the
-        // area names stay readable
-        if (!Object.keys(topo.cache?.routes || {}).length) return
-        if (!topo.tmBase)
-          topo.tmBase = {
-            width: +o.width,
-            height: +o.height,
-            viewScale: +o.viewScale
-          }
-        const base = topo.tmBase
-        const shownWidth = el.getBoundingClientRect().width
-        if (!shownWidth || !base.width) return // hidden/not laid out yet
-        const k = Math.max(1, shownWidth / base.width / TOPO_DISPLAY_SCALE)
-        if (Math.abs(k - (topo.tmK || 1)) < 0.02) return
-        o.width = base.width * k
-        o.height = base.height * k
-        o.viewScale = base.viewScale * k
-        svg.setAttribute('viewBox', `0 0 ${o.width} ${o.height}`)
-        topo.calcPaths()
-        topo.render(true)
-        topo.tmK = k
-      } catch (e) {
-        console.warn('[Topo Enhancement] thinTopos failed', e)
-      }
-    })
+    PT.prototype.shared.topos.forEach(thinTopo)
+  }
+
+  /* In the topo editor, thin a topo right before editing starts, so the
+     editing handles are created at the final scale. */
+  function hookEdit () {
+    const proto = window.PhotoTopo?.prototype
+    if (!THIN_TOPO || !proto?.edit || proto.tmEditHooked) return
+    const origEdit = proto.edit
+    proto.edit = function () {
+      if (!this.options.editable) thinTopo(this)
+      return origEdit.apply(this, arguments)
+    }
+    proto.tmEditHooked = true
   }
 
   const overlapArea = (a, b) =>
@@ -525,6 +553,7 @@
         '.topo-grade, .topo-tick, .topo-listicon, .topo-leaders'
       )
       .forEach(el => el.remove())
+    if (IS_TOPO_EDITOR) return
     document.querySelectorAll('.phototopo svg.topooverlay').forEach(svg => {
       const img = svg
         .closest('.phototopo')
@@ -709,6 +738,7 @@
       n.matches('svg.topooverlay'))
 
   hookHighlight()
+  hookEdit()
   thinTopos() // topos are already built at document-end; thin them right away
   setTimeout(render, 1200)
   let t = null
