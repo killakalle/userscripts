@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.9.0
+// @version      2.9.1
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -386,6 +386,34 @@
     proto.tmEditHooked = true
   }
 
+  /* Fix theCrag's mouse -> topo position conversion while zoomed in.
+     PhotoTopo.getEventPos adds the zoom offset in screen pixels but forgets
+     to convert it to topo units (topo width / shown width). On plain theCrag
+     that factor is ~1, so the error is tiny; on topos we rescaled it is ~1.7
+     and new points land left/above the click. Add the missing part. */
+  function hookEventPos () {
+    const proto = window.PhotoTopo?.prototype
+    if (!proto?.getEventPos || proto.tmPosHooked) return
+    const origPos = proto.getEventPos
+    proto.getEventPos = function () {
+      const pos = origPos.apply(this, arguments)
+      try {
+        const z = this.zoomScale,
+          o = this.options,
+          $el = this.$element
+        if (pos && z && z !== 1 && $el?.width() && $el.height()) {
+          const sc = o.viewScale
+          const rx = o.width / $el.width(),
+            ry = o.height / $el.height()
+          pos.x += (this.zoomOrigX * $el.width() * 0.01 * (z - 1) * (rx - 1)) / sc / z
+          pos.y += (this.zoomOrigY * $el.height() * 0.01 * (z - 1) * (ry - 1)) / sc / z
+        }
+      } catch (e) {}
+      return pos
+    }
+    proto.tmPosHooked = true
+  }
+
   const overlapArea = (a, b) =>
     Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) *
     Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
@@ -739,6 +767,7 @@
 
   hookHighlight()
   hookEdit()
+  hookEventPos()
   thinTopos() // topos are already built at document-end; thin them right away
   setTimeout(render, 1200)
   let t = null
