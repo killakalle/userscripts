@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.9.1
+// @version      2.10.1
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -21,6 +21,10 @@
   const SHOW_LIST_ICON = true,
     SHOW_GRADES = true,
     SHOW_TICKS = true
+  /* HIDE_BOLTS: don't draw the bolt / ring / hanger ('x') icons on topos.
+     Lines, anchors and number labels stay. Not applied in the topo editor,
+     so you can still see the points you are editing. */
+  const HIDE_BOLTS = true
   const PURPLE_HIGHLIGHT = '#bb44ff',
     FALLBACK_BG = '#ccc'
 
@@ -201,10 +205,11 @@
           !/\d/.test(parts[1]) &&
           this.frenchMilestones[parts[0]]
         ) {
-          parts[1] = parts[0].slice(0, -1) + parts[1]
+          parts[1] = parts[0].replace(/[abc]\+?$/, '') + parts[1]
         }
         let s2 = this.getScore(parts[1])
-        return s1 > 0 && s2 > 0 ? (s1 + s2) / 2 : s1 || s2 || -1
+        // a split grade takes the colour of its harder end (7a+/b -> 7b)
+        return s1 > 0 && s2 > 0 ? Math.max(s1, s2) : s1 || s2 || -1
       }
       return -1
     },
@@ -223,6 +228,11 @@
     .topo-tick.is-non-lead { box-shadow: 0 0 0 1.2px ${PURPLE_HIGHLIGHT}, 0 0 2px ${PURPLE_HIGHLIGHT} !important; border-radius: 2px; background-color: rgba(255,255,255,0.8); }
     .topo-tick.tick_dog { background-color: #c09b7a; border: 1px solid rgba(0,0,0,0.25); border-radius: 50%; padding: 1px; box-shadow: 0 0 2px rgba(0,0,0,0.25); box-sizing: content-box; transform: translate(-50%, 0) scale(0.75); transform-origin: center top; }
     .topo-grade { position: absolute; font-size: calc(8px * var(--tm-s, 1)); line-height: calc(9px * var(--tm-s, 1)); border-radius: 2px; text-align: center; transform: translate(-50%, 0); pointer-events: none; z-index: 5; white-space: nowrap; border: calc(1px * var(--tm-p, 1)) solid #000 !important; font-weight: 700; padding: 0 calc(1px * var(--tm-s, 1)); }
+    ${
+      HIDE_BOLTS && !/\/topo\/?$/.test(location.pathname)
+        ? '.phototopo svg.topooverlay g.draw { display: none !important; }'
+        : ''
+    }
     .topo-listicon { position: absolute; width: calc(5px * var(--tm-s, 1)); height: calc(5px * var(--tm-s, 1)); border-radius: 50%; background: #419496; border: 1px solid #000; transform: translate(-50%, 0); pointer-events: none; z-index: 6; }
     .phototopo { margin-bottom: 20px !important; position: relative; }
     .topo-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4; }

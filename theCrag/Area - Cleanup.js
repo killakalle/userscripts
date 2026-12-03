@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.2.12
+// @version      1.2.13
 // @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, and definitively fix mobile overflow
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -149,7 +149,7 @@
   /* ==================== HIDE SPECIFIC SPORT TAGS ==================== */
 
   function hideSportTags () {
-    const sportTags = $all('span.tags.sport')
+    const sportTags = $all('span.tags.sport').filter(t => !t.closest('form#facets, .facet'))
 
     sportTags.forEach(tag => {
       const text = tag.textContent.trim()
