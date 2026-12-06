@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.2.12
+// @version      1.3.1
 // @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, and definitively fix mobile overflow
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
+// @match        https://www.thecrag.com/climbing/*
 // @exclude      https://www.thecrag.com/es/escalar/*/route/*
 // @exclude      https://www.thecrag.com/en/climbing/*/route/*
+// @exclude      https://www.thecrag.com/climbing/*/route/*
 // @run-at       document-end
 // @grant        none
 // @license      MIT
@@ -26,6 +28,7 @@
     removeShareSection: true,
     removeSponsors: true,
     autoExpandDescription: true,
+    collapseEthic: true,
     hideInternalTags: true,
     hideUntickedIcons: true,
     hideSportTag: true,
@@ -149,7 +152,7 @@
   /* ==================== HIDE SPECIFIC SPORT TAGS ==================== */
 
   function hideSportTags () {
-    const sportTags = $all('span.tags.sport')
+    const sportTags = $all('span.tags.sport').filter(t => !t.closest('form#facets, .facet'))
 
     sportTags.forEach(tag => {
       const text = tag.textContent.trim()
@@ -196,6 +199,24 @@
         moreBtn.remove()
       }
     }
+  }
+
+  /* ==================== COLLAPSE ETHIC SECTION ==================== */
+
+  // Pure CSS so there is no flash of content: the section is shown as just its
+  // header while theCrag has it as `.expandable`; clicking the header still
+  // toggles it (theCrag swaps the class to `.contractable`, which shows it).
+  function collapseEthic () {
+    if (!CONFIG.collapseEthic) return
+    if (document.getElementById('tc-collapse-ethic')) return
+
+    const style = document.createElement('style')
+    style.id = 'tc-collapse-ethic'
+    style.textContent = `
+      .node-info.ethic.expandable > .content,
+      .node-info.ethic.expandable > .comment-more { display: none !important; }
+    `
+    document.head.appendChild(style)
   }
 
   /* ==================== SHARE / SOCIAL SECTION ==================== */
@@ -269,6 +290,7 @@
     hideSportTags()
     removePlanYourTrip()
     autoExpandDescription()
+    collapseEthic()
     removeShareSection()
     removeSponsors()
     hideUntickedIcons()

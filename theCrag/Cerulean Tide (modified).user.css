@@ -362,16 +362,88 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         color: var(--text2);
     }
 
+    /* ---- Tags (unified) ----
+       theCrag has three tag kinds: text pills (.tags), icon+text tiles
+       (a.icontag[rel=tag]) and the Orientation widget (.tag-group-widget).
+       They all share one compact dark pill look here. The per-type
+       coloured left border of .tags is kept (it carries meaning). */
+    .tags,
+    a.icontag[rel="tag"],
+    .tag-group-widget {
+        background: var(--bg3) !important;
+        color: var(--text1) !important;
+        border-radius: 4px;
+    }
+
     .tags {
-        background: #DDD !important;
+        border-top-color: transparent;
+        border-right-color: transparent;
+        border-bottom-color: transparent;
+        text-shadow: none;
     }
 
-    .icontag {
-        background: #DDD;
+    /* Text pills outside route tables (tables keep their tiny size) */
+    :not(table) > :not(tr) > .tags,
+    .content .tags {
+        font-size: 12px;
+        line-height: 18px;
+        padding: 1px 8px;
     }
 
-    .icontag:hover {
-        background: var(--bg1);
+    a.tags:hover,
+    a.icontag[rel="tag"]:hover {
+        background: var(--bg1) !important;
+        color: #fff !important;
+    }
+
+    /* Icon + text tiles: one compact row instead of a big 44px tile */
+    a.icontag[rel="tag"] {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: auto;
+        padding: 3px 10px 3px 4px;
+        margin: 0 4px 4px 0;
+        font-size: 12px;
+        line-height: 18px;
+        vertical-align: middle;
+    }
+
+    a.icontag[rel="tag"] > span[class*="svg-icon-tag-"] {
+        width: 22px !important;
+        height: 22px !important;
+        margin: 0 !important;
+        flex: 0 0 22px;
+        background-size: contain;
+        border-radius: 3px;
+    }
+
+    /* Orientation widget: compact card matching the pills */
+    .tag-group-widget {
+        min-height: 0 !important;
+        padding: 6px 10px 6px 8px;
+        margin: 0 4px 4px 0;
+        font-size: 12px;
+    }
+
+    .tag-group-widget .head {
+        font-size: 12px !important;
+        line-height: 18px;
+        color: var(--text2) !important;
+    }
+
+    .tag-group-widget svg.aspect_chart {
+        width: 52px;
+        height: 52px;
+    }
+
+    .tag-group-widget .btn.ebtn {
+        padding: 1px 8px;
+        font-size: 11px;
+    }
+
+    .tag-group-widget .tags {
+        background: var(--bg5) !important;
     }
 
     .node-listview>.selected {
@@ -1833,5 +1905,202 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
     #sun-shade-chart_modal .sun_times .ssTime,
     #sun-shade-chart_modal .sun_times .hour-output {
         white-space: nowrap;
+    }
+
+    /* ---- Article pages with .apipage (e.g. /articulo/logbookreadapi) ----
+       The page ships its own hard-coded light colours under `.apipage`
+       (specificity 0,2,x), which beat the theme's generic rules. */
+    .apipage p,
+    .apipage li,
+    .apipage td {
+        color: var(--text2) !important;
+    }
+
+    .apipage strong,
+    .apipage b {
+        color: var(--text1);
+    }
+
+    .apipage .callout {
+        background: var(--bg6) !important;
+        border-left-color: var(--text3) !important;
+        color: var(--text2) !important;
+    }
+
+    .apipage .warning {
+        background: #3d3410 !important;
+        border-left-color: #c8880a !important;
+        color: #e6cf8f !important;
+    }
+
+    .apipage .warning p,
+    .apipage .callout p {
+        color: inherit !important;
+    }
+
+    .apipage .note {
+        color: var(--text3) !important;
+    }
+
+    .apipage th {
+        background: var(--bg5) !important;
+        color: var(--text1) !important;
+        border-bottom-color: var(--bg3) !important;
+    }
+
+    .apipage td {
+        border-bottom-color: var(--bg4) !important;
+    }
+
+    .apipage table {
+        background: var(--bg6) !important;
+    }
+
+    .apipage tr:nth-child(even) td {
+        background: var(--bg7);
+    }
+
+    .apipage code {
+        background: var(--bg9) !important;
+        color: #9fd3d4 !important;
+    }
+
+    .apipage pre {
+        background: var(--bg10) !important;
+        color: var(--text1) !important;
+        border: 1px solid var(--bg4);
+    }
+
+    .apipage pre code {
+        background: none !important;
+        color: inherit !important;
+    }
+
+    .apipage hr {
+        border-top-color: var(--bg4) !important;
+    }
+
+    .apipage .showcase-item {
+        background: var(--bg6) !important;
+        border-color: var(--bg4) !important;
+    }
+
+    /* Logos are designed for white backgrounds, keep that tile light. */
+    .apipage .showcase-logo {
+        background: #fff !important;
+    }
+
+    .apipage .showcase-name {
+        color: var(--text1);
+    }
+
+    .apipage .showcase-gallery .pswp-gallery__item img {
+        filter: var(--darken-img);
+    }
+
+    .apipage .showcase-gallery .pswp-gallery__item img:hover {
+        filter: none;
+    }
+
+    /* Supporter promo box on article pages: ships a white background. */
+    .apipage .round4 {
+        background: var(--bg6) !important;
+        border-color: var(--bg4) !important;
+        color: var(--text2) !important;
+    }
+
+    /* ---- Button visibility ----
+       The default .btn (--bg9) is nearly the same colour as the page
+       background (--bg7). Use a lighter flat blue fill, no outline, so
+       grouped buttons (Favorita | 24, Editar sector | ...) stay clean; a
+       1px page-coloured divider separates the segments of a group. */
+    .btn:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger):not(.btn-flat) {
+        background-color: var(--bg1);
+        background-image: none;
+        color: var(--text1);
+    }
+
+    .btn:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger):not(.btn-flat):hover {
+        background-color: #0a5a94;
+        color: #fff;
+    }
+
+    .btn:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger) {
+        border-color: transparent;
+    }
+
+    .btn-group>.btn+.btn,
+    .btn-group>.btn+.btn-group>.btn {
+        border-left: 1px solid var(--bg7);
+    }
+
+    .btn.disabled,
+    .btn[disabled] {
+        background-color: var(--bg5);
+        color: var(--text2);
+        opacity: 0.7;
+        text-shadow: none;
+        cursor: not-allowed;
+    }
+
+    /* ---- Topo editor: highlight Guardar when there is something to save ----
+       theCrag removes `.disabled` from a.save once the topo has edits. */
+    a.save.btn:not(.disabled):not([disabled]),
+    a.save.btn:not(.disabled):not([disabled]):hover {
+        background-color: #f2a007 !important;
+        color: #1a1200 !important;
+        border: 1px solid #ffd27a !important;
+        font-weight: 700;
+        text-shadow: none;
+        animation: ct-save-pulse 1.4s ease-in-out infinite;
+    }
+
+    a.save.btn:not(.disabled):not([disabled]):hover {
+        background-color: #ffb92e !important;
+    }
+
+    @keyframes ct-save-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(242, 160, 7, 0.65); }
+        50%      { box-shadow: 0 0 0 7px rgba(242, 160, 7, 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        a.save.btn:not(.disabled):not([disabled]) {
+            animation: none !important;
+            box-shadow: 0 0 0 3px rgba(242, 160, 7, 0.55);
+        }
+    }
+
+    /* ---- Photo/topo image upload (cids.cgi) ---- */
+    .dropzone {
+        background: var(--bg8) !important;
+        border: 2px dashed #2f7db3 !important;
+        color: var(--text2);
+    }
+
+    .dropzone:hover,
+    .dropzone.dz-drag-hover {
+        background: var(--bg6) !important;
+        border-color: #5aa6d6 !important;
+    }
+
+    .dropzone .dz-message,
+    .dropzone .dz-button {
+        color: var(--text2) !important;
+    }
+
+    form:has(.dropzone) input[type="submit"] {
+        background: var(--bg1);
+        background-image: none;
+        color: var(--text1);
+        border: 0;
+        padding: 8px 18px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    form:has(.dropzone) input[type="submit"]:hover {
+        background: #0a5a94;
+        color: #fff;
     }
 }
