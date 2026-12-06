@@ -362,16 +362,88 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         color: var(--text2);
     }
 
+    /* ---- Tags (unified) ----
+       theCrag has three tag kinds: text pills (.tags), icon+text tiles
+       (a.icontag[rel=tag]) and the Orientation widget (.tag-group-widget).
+       They all share one compact dark pill look here. The per-type
+       coloured left border of .tags is kept (it carries meaning). */
+    .tags,
+    a.icontag[rel="tag"],
+    .tag-group-widget {
+        background: var(--bg3) !important;
+        color: var(--text1) !important;
+        border-radius: 4px;
+    }
+
     .tags {
-        background: #DDD !important;
+        border-top-color: transparent;
+        border-right-color: transparent;
+        border-bottom-color: transparent;
+        text-shadow: none;
     }
 
-    .icontag {
-        background: #DDD;
+    /* Text pills outside route tables (tables keep their tiny size) */
+    :not(table) > :not(tr) > .tags,
+    .content .tags {
+        font-size: 12px;
+        line-height: 18px;
+        padding: 1px 8px;
     }
 
-    .icontag:hover {
-        background: var(--bg1);
+    a.tags:hover,
+    a.icontag[rel="tag"]:hover {
+        background: var(--bg1) !important;
+        color: #fff !important;
+    }
+
+    /* Icon + text tiles: one compact row instead of a big 44px tile */
+    a.icontag[rel="tag"] {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: auto;
+        padding: 3px 10px 3px 4px;
+        margin: 0 4px 4px 0;
+        font-size: 12px;
+        line-height: 18px;
+        vertical-align: middle;
+    }
+
+    a.icontag[rel="tag"] > span[class*="svg-icon-tag-"] {
+        width: 22px !important;
+        height: 22px !important;
+        margin: 0 !important;
+        flex: 0 0 22px;
+        background-size: contain;
+        border-radius: 3px;
+    }
+
+    /* Orientation widget: compact card matching the pills */
+    .tag-group-widget {
+        min-height: 0 !important;
+        padding: 6px 10px 6px 8px;
+        margin: 0 4px 4px 0;
+        font-size: 12px;
+    }
+
+    .tag-group-widget .head {
+        font-size: 12px !important;
+        line-height: 18px;
+        color: var(--text2) !important;
+    }
+
+    .tag-group-widget svg.aspect_chart {
+        width: 52px;
+        height: 52px;
+    }
+
+    .tag-group-widget .btn.ebtn {
+        padding: 1px 8px;
+        font-size: 11px;
+    }
+
+    .tag-group-widget .tags {
+        background: var(--bg5) !important;
     }
 
     .node-listview>.selected {
