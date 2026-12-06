@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name        theCrag - Dashboard, Area - Replace ascent icons
 // @namespace   https://github.com/killakalle/userscripts
-// @version     0.2.8
-// @description Replace ascent icons because they are hard to distinguish
+// @version     0.3.0
+// @description Replace ascent icons because they are hard to distinguish (dashboard, areas, climber profile, ascent lists)
 // @author      killakalle
 // @match       https://www.thecrag.com/
 // @match       https://www.thecrag.com/dashboard
 // @match       https://www.thecrag.com/*/escalar/*
+// @match       https://www.thecrag.com/climber/*
+// @match       https://www.thecrag.com/ascents/*
 // @icon        https://www.google.com/s2/favicons?domain=thecrag.com
 // @downloadURL https://update.greasyfork.org/scripts/568554/theCrag%20-%20Replace%20ascent%20icons.user.js
 // @updateURL   https://update.greasyfork.org/scripts/568554/theCrag%20-%20Replace%20ascent%20icons.meta.js
