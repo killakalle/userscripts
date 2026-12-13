@@ -214,6 +214,42 @@
       return -1
     },
 
+    /* Boulder grades follow theCrag's own band table (not the sport scores):
+       Font 1A-3C+ beginner, 4A-4C+ intermediate, 5A-6B+ experienced,
+       6C-7C+ expert, 8A+ elite; V-scale VB beginner, V0 intermediate,
+       V1-V4 experienced, V5-V10 expert, V11+ elite.
+       Returns a GRADE_BANDS key, or null for scales we don't map (the
+       caller then falls back to the sport scoring). A split grade takes the
+       band of its harder end. */
+    getBoulderBand: function (str) {
+      if (!str) return null
+      const clean = str.toString().trim().toLowerCase().replace(/\s+/g, '')
+      const parts = clean.split('/')
+      let best = null
+      for (let i = 0; i < parts.length; i++) {
+        let p = parts[i]
+        // "7a/+" and "6b/c": the short half borrows the first half's digit
+        if (i > 0 && /^[abc+]\+?$/.test(p)) {
+          const m = parts[0].match(/^\d+/)
+          if (!m) return null
+          p = /^\+$/.test(p) ? parts[0].replace(/\+?$/, '') + '+' : m[0] + p
+        }
+        let rank = null
+        let m
+        if ((m = p.match(/^v(b|\d+)[+-]?$/))) {
+          const v = m[1] === 'b' ? -1 : parseInt(m[1], 10)
+          rank = v < 0 ? 0 : v === 0 ? 1 : v <= 4 ? 2 : v <= 10 ? 3 : 4
+        } else if ((m = p.match(/^(\d)([abc])(\+)?$/))) {
+          const d = parseInt(m[1], 10)
+          const key = d * 100 + 'abc'.indexOf(m[2]) * 10 + (m[3] ? 5 : 0)
+          rank = key < 400 ? 0 : key < 500 ? 1 : key <= 615 ? 2 : key < 800 ? 3 : 4
+        }
+        if (rank === null) return null
+        if (best === null || rank > best) best = rank
+      }
+      return ['beginner', 'intermediate', 'experienced', 'expert', 'elite'][best]
+    },
+
     getLabel: function (str) {
       return str
         .toString()
@@ -652,14 +688,21 @@
             textColor: '#000',
             name: 'undefined'
           }
-          for (const key in GRADE_BANDS) {
-            if (
-              score >= GRADE_BANDS[key].min &&
-              score <= GRADE_BANDS[key].max
-            ) {
-              band = GRADE_BANDS[key]
-              band.name = key
-              break
+          const boulderKey =
+            styleMap[nid] === 'boulder' ? GradeParser.getBoulderBand(raw) : null
+          if (boulderKey) {
+            band = GRADE_BANDS[boulderKey]
+            band.name = boulderKey
+          } else {
+            for (const key in GRADE_BANDS) {
+              if (
+                score >= GRADE_BANDS[key].min &&
+                score <= GRADE_BANDS[key].max
+              ) {
+                band = GRADE_BANDS[key]
+                band.name = key
+                break
+              }
             }
           }
           const el = document.createElement('span')
