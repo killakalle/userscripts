@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @namespace    USO Archive
 @author       killakalle
-@version      0.7.20
+@version      0.7.26
 @license      NONE
 @preprocessor uso
 @name         theCrag - Cerulean Tide (modified)
@@ -375,6 +375,20 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         border-radius: 4px;
     }
 
+    /* theCrag colours the typed pills (.tags.sport, .tags.trad, ...) with an
+       !important rule of its own, which beats the single-class rule above and
+       left black text on the dark pill. Multi-word styles are emitted as
+       separate classes (<span class="tags top rope">, "deep water solo"), so
+       the site rule can have up to 4 classes: stack the class and add
+       element selectors to out-rank all of them. */
+    html body .tags.tags.tags.tags {
+        color: var(--text1) !important;
+    }
+
+    html body a.tags.tags.tags.tags:hover {
+        color: #fff !important;
+    }
+
     .tags {
         border-top-color: transparent;
         border-right-color: transparent;
@@ -476,11 +490,100 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         background-color: var(--bg6);
     }
 
+    /* ---- Coloured buttons (primary / info / success / warning / danger) ----
+       The generic `.btn` rule above paints every button --bg9 (near black),
+       and `background-image: none` drops theCrag's own fill, so e.g.
+       "Registrar ascension" turned out black. Give each variant back a flat
+       colour with white text; hover lightens instead of going black. */
+    /* Primary: the one call-to-action per view. A vivid blue that stands out
+       from the dark-blue secondary buttons (--bg1), with a faint light border
+       and top highlight so it reads as a raised button, not a flat block. */
+    .btn-primary,
+    .btn-primary:visited {
+        background-color: #1a86d1;
+        color: #fff;
+        font-weight: 600;
+        border: 1px solid #4aa8e8;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+                    0 1px 3px rgba(0, 0, 0, 0.45);
+        text-shadow: 0 1px 1px rgba(0, 40, 80, 0.6);
+    }
+
+    .btn-info,
+    .btn-info:visited {
+        background-color: #2a8aa6;
+        color: #fff;
+    }
+
+    .btn-success,
+    .btn-success:visited {
+        background-color: #3f8f3f;
+        color: #fff;
+    }
+
+    .btn-warning,
+    .btn-warning:visited {
+        background-color: #c97a06;
+        color: #fff;
+    }
+
+    .btn-danger,
+    .btn-danger:visited {
+        background-color: #b0332d;
+        color: #fff;
+    }
+
     .btn-primary:hover,
+    .btn-primary:focus {
+        color: #fff;
+        background-color: #2b98e4;
+        border-color: #7cc2f2;
+    }
+
     .btn-primary:active,
     .btn-primary.active {
-        color: var(--text4);
-        background-color: var(--bg10);
+        color: #fff;
+        background-color: #1470b3;
+        border-color: #4aa8e8;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-info:hover,
+    .btn-info:active,
+    .btn-info.active {
+        color: #fff;
+        background-color: #3aa5c4;
+    }
+
+    .btn-success:hover,
+    .btn-success:active,
+    .btn-success.active {
+        color: #fff;
+        background-color: #52a652;
+    }
+
+    .btn-warning:hover,
+    .btn-warning:active,
+    .btn-warning.active {
+        color: #fff;
+        background-color: #e48e12;
+    }
+
+    .btn-danger:hover,
+    .btn-danger:active,
+    .btn-danger.active {
+        color: #fff;
+        background-color: #cc4640;
+    }
+
+    /* The "Registro" dropdown next to "Registrar ascension" on route pages
+       is never used: hide it and round the remaining button's right corners. */
+    .btn-group > .fn-log-ascent + .dropdown-toggle {
+        display: none;
+    }
+
+    .btn-group > .fn-log-ascent:first-child {
+        border-radius: 3px;
     }
 
     .alert {
@@ -2043,6 +2146,90 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         cursor: not-allowed;
     }
 
+    /* ---- Form buttons (CIDS pages: Update Photo, Cancelar, login, ...) ----
+       These are <input type=submit> inside .standardButton / .exceptionButton
+       / .defaultButton / .offsetButton, not .btn, and were painted near-black
+       (--bg9) with grey text. Same look as the .btn family:
+       secondary = flat blue, default action = primary blue, cancel = ghost. */
+    .standardButton input,
+    .offsetButton input {
+        background-color: var(--bg1);
+        background-image: none;
+        color: var(--text1);
+        border: 1px solid transparent;
+        border-radius: 3px;
+        padding: 6px 14px;
+        font-weight: 600;
+        text-shadow: none;
+        cursor: pointer;
+    }
+
+    .standardButton input:hover,
+    .standardButton input:focus,
+    .offsetButton input:hover,
+    .offsetButton input:focus {
+        background-color: #0a5a94;
+        color: #fff;
+        border-color: transparent;
+    }
+
+    .standardButton input:active,
+    .offsetButton input:active {
+        background-color: var(--bg2);
+        color: #fff;
+    }
+
+    .defaultButton input,
+    #login #btnLogin {
+        background-color: #1a86d1;
+        background-image: none;
+        color: #fff;
+        border: 1px solid #4aa8e8;
+        border-radius: 3px;
+        padding: 6px 16px;
+        font-weight: 600;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+                    0 1px 3px rgba(0, 0, 0, 0.45);
+        text-shadow: 0 1px 1px rgba(0, 40, 80, 0.6);
+        cursor: pointer;
+    }
+
+    .defaultButton input:hover,
+    .defaultButton input:focus,
+    #login #btnLogin:hover {
+        background-color: #2b98e4;
+        color: #fff;
+        border-color: #7cc2f2;
+    }
+
+    .defaultButton input:active,
+    #login #btnLogin:active {
+        background-color: #1470b3;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .exceptionButton input {
+        background-color: transparent;
+        background-image: none;
+        color: var(--text2);
+        border: 1px solid var(--bg1);
+        border-radius: 3px;
+        padding: 6px 14px;
+        text-shadow: none;
+        cursor: pointer;
+    }
+
+    .exceptionButton input:hover,
+    .exceptionButton input:focus {
+        background-color: var(--bg3);
+        color: var(--text1);
+        border-color: var(--bg1);
+    }
+
+    .exceptionButton input:active {
+        background-color: var(--bg5);
+    }
+
     /* ---- Topo editor: highlight Guardar when there is something to save ----
        theCrag removes `.disabled` from a.save once the topo has edits. */
     a.save.btn:not(.disabled):not([disabled]),
@@ -2103,4 +2290,63 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         background: #0a5a94;
         color: #fff;
     }
+
+    /* ---- CPR graphs (sport / boulder / trad, embedded on the profile) ----
+       The charts are iframes of /ascents/aggregate/graph-*-cpr?embed=html: a
+       separate document whose inline SVG ships its own white/black styles.
+       Stylus runs inside the iframe (same domain), so restyle it here.
+       Everything is scoped to documents containing the chart's #onsightbg
+       pattern (svg:has(#onsightbg)), so no other page or SVG is touched. */
+    /* The generic `.responsive-iframe` rule dims every embed (saturate .7,
+       brightness .7), which washed the chart out on top of its own palette.
+       The chart is already styled for the dark theme, so exempt it. */
+    .responsive-iframe:has(> iframe[src*="-cpr"]) {
+        filter: none;
+    }
+
+    html:has(#onsightbg),
+    body:has(#onsightbg) {background:#002137 !important}
+    body:has(#onsightbg) .regions__content,
+    body:has(#onsightbg) .regions__wide,
+    body:has(#onsightbg) .regions__inner,
+    body:has(#onsightbg) .responsive-iframe {background:transparent !important}
+    svg:has(#onsightbg) {background:#002137}
+    svg:has(#onsightbg) .behind {fill:#001a2c;stroke:#00406c}
+    svg:has(#onsightbg) .yaxis {filter:saturate(.92) brightness(.92)}
+    svg:has(#onsightbg) .yaxis .shadow {fill-opacity:.16}
+    svg:has(#onsightbg) .grid {stroke:rgba(255,255,255,.07)}
+    svg:has(#onsightbg) .xaxis .label {fill:#001a2c;stroke:#00406c}
+    svg:has(#onsightbg) .xaxis text {fill:#AAA}
+    svg:has(#onsightbg) .xaxis .slice:hover .shadow {fill:rgba(64,148,150,.22)}
+    svg:has(#onsightbg) .volume {fill:#00406c;stroke:#0a5a94}
+    svg:has(#onsightbg) .volume text {fill:#AAA}
+    svg:has(#onsightbg) .candle.allcpr {fill:#0a3a5c;stroke:#1d6a9c}
+    svg:has(#onsightbg) .candle.tickcpr,
+    svg:has(#onsightbg) .candle.redpointcpr {fill:#e0524a;stroke:#ff8a82}
+    svg:has(#onsightbg) .candle.pinkpointcpr {fill:#e9a3b6;stroke:#f6c6d3}
+    svg:has(#onsightbg) .candle.flashcpr {fill:#f2c230;stroke:#ffe27a}
+    svg:has(#onsightbg) .candle.secondcpr {fill:#cdbb45;stroke:#e6d96e}
+    svg:has(#onsightbg) .candle.topropecpr {fill:#4a8fd8;stroke:#8cc3f5}
+    svg:has(#onsightbg) .legend .bg {fill:#001a2c;stroke:#00406c}
+    svg:has(#onsightbg) .legend text {fill:#CCC}
+    svg:has(#onsightbg) .legend .cpr circle {fill:#E6E6E6;stroke:#E6E6E6}
+    svg:has(#onsightbg) .legend .onsightcpr circle {stroke:#7fcf6a}
+    svg:has(#onsightbg) .legend .tickcpr,
+    svg:has(#onsightbg) .legend .redpointcpr {fill:#e0524a;stroke:#ff8a82}
+    svg:has(#onsightbg) .legend .pinkpointcpr {fill:#e9a3b6;stroke:#f6c6d3}
+    svg:has(#onsightbg) .legend .flashcpr {fill:#f2c230;stroke:#ffe27a}
+    svg:has(#onsightbg) .legend .secondcpr {fill:#cdbb45;stroke:#e6d96e}
+    svg:has(#onsightbg) .legend .topropecpr {fill:#4a8fd8;stroke:#8cc3f5}
+    svg:has(#onsightbg) .cpr-curve.cpr {stroke:#E6E6E6}
+    svg:has(#onsightbg) .cpr-shadow {stroke:#002137}
+    svg:has(#onsightbg) .cpr-curve.pinkpointcpr .cpr-shadow {stroke:#7a4a5a}
+    svg:has(#onsightbg) .cpr-curve.redpointcpr,
+    svg:has(#onsightbg) .cpr-curve.tickcpr {fill:#e0524a;stroke:#ff8a82}
+    svg:has(#onsightbg) circle.lastcpr {stroke:#002137;fill:#E6E6E6}
+    svg:has(#onsightbg) circle.lastcpr.decay {fill:#889}
+    svg:has(#onsightbg) line.lastcpr {stroke:#E6E6E6}
+    svg:has(#onsightbg) line.lastcpr.decay {stroke:#889}
+    svg:has(#onsightbg) .cprnum {fill:#E6E6E6}
+    svg:has(#onsightbg) .cprnum.decay {fill:#99a}
+    svg:has(#onsightbg) .cprnum.shadow {fill:#002137;stroke:#002137;stroke-width:3px;stroke-linejoin:round}
 }
