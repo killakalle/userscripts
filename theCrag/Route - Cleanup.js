@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.7.4
+// @version      1.8.0
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -31,7 +31,8 @@
     removeSeasonalitySection: true,
     removeChartSummarySentences: true,
     removeTicktypesSection: true,
-    removeKeywordCloud: true
+    removeKeywordCloud: true,
+    hideConvertWhenFrench: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -54,6 +55,18 @@
 
   /* ==================== REMOVE CONTEXTO DE GRADO ==================== */
 
+  // The grade context line is removed below, so remember what it said first.
+  let gradeContextIsFrench = false
+
+  // With a French grade context the "Convertir" toggles (title + activity
+  // header) have nothing to convert to.
+  function hideConvertButtons () {
+    if (!CONFIG.hideConvertWhenFrench || !gradeContextIsFrench) return
+    document.querySelectorAll('.fn-toggle-grade-convert').forEach(el => {
+      el.style.setProperty('display', 'none', 'important')
+    })
+  }
+
   function removeContextoDeGrado () {
     const statsUl = document.querySelector('.headline__guts ul.stats')
     if (!statsUl) return
@@ -70,6 +83,8 @@
         label.includes('contexto de grado') ||
         label.includes('grade context')
       ) {
+        const code = (li.querySelector('a')?.textContent || '').trim()
+        if (code.toUpperCase() === 'FR') gradeContextIsFrench = true
         li.remove()
       }
     })
@@ -660,6 +675,7 @@
   function init () {
     injectMobileStyles() // Now this works because the function is defined
     removeContextoDeGrado()
+    hideConvertButtons()
     removeAggregateRatingDiv()
     addRouteNavigationArrows()
     removeBetaSection()
