@@ -60,6 +60,20 @@
         }
       })
     }
+
+    // "X added an item to the list Y in Z" events: no interest
+    if (CONFIG.hideListEvents) {
+      document.querySelectorAll('.event').forEach(event => {
+        if (
+          event.querySelector(
+            'p.event-tagline > a[href*="/lista/"], p.event-tagline > a[href*="/list/"]'
+          ) &&
+          !event.querySelector('.tick-item')
+        ) {
+          event.style.display = 'none'
+        }
+      })
+    }
   }
 
   /* Hiding the bolts leaves the separator before it dangling ("15m,").
@@ -84,20 +98,6 @@
       if (!t) continue
       t.textContent = t.textContent.replace(/,\s*$/, '')
       return
-    }
-
-    // "X added an item to the list Y in Z" events: no interest
-    if (CONFIG.hideListEvents) {
-      document.querySelectorAll('.event').forEach(event => {
-        if (
-          event.querySelector(
-            'p.event-tagline > a[href*="/lista/"], p.event-tagline > a[href*="/list/"]'
-          ) &&
-          !event.querySelector('.tick-item')
-        ) {
-          event.style.display = 'none'
-        }
-      })
     }
   }
 
