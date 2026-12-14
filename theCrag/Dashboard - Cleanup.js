@@ -2,8 +2,8 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.4.0
-// @description   Removes unnecessary stuff from the dashboard, hides "favorite" events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
+// @version       1.5.0
+// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
@@ -22,6 +22,7 @@
   const CONFIG = {
     hideStaticElements: true,
     hideFavoriteEvents: true,
+    hideListEvents: true,
     cleanTickItems: true,
     shortenAscentHeadlines: true,
     highlightClassicTags: true
@@ -83,6 +84,20 @@
       if (!t) continue
       t.textContent = t.textContent.replace(/,\s*$/, '')
       return
+    }
+
+    // "X added an item to the list Y in Z" events: no interest
+    if (CONFIG.hideListEvents) {
+      document.querySelectorAll('.event').forEach(event => {
+        if (
+          event.querySelector(
+            'p.event-tagline > a[href*="/lista/"], p.event-tagline > a[href*="/list/"]'
+          ) &&
+          !event.querySelector('.tick-item')
+        ) {
+          event.style.display = 'none'
+        }
+      })
     }
   }
 
