@@ -2,8 +2,8 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.3.0
-// @description   Removes unnecessary stuff from the dashboard, hides "favorite" events, cleans up tick items, shortens ascent headlines to "Name escaló en Crag", and highlights classic routes.
+// @version       1.4.0
+// @description   Removes unnecessary stuff from the dashboard, hides "favorite" events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
@@ -118,26 +118,41 @@
   /* ==================== 2b. SHORT ASCENT HEADLINES ==================== */
   /* "Mara encadenó una vía a vista y escaló 2 vías más en Algímia y ha
      mencionado Echedey." -> "Mara escaló en Algímia." The ticked routes
-     below already say the rest. Only touches events that list ticks. */
-  const VERB_BY_LANG = { es: 'escaló en', en: 'climbed at' }
+     below already say the rest. Edit events get the same treatment:
+     "Dominik editó algunas zonas y una vía en Alto Mijares y ha mencionado
+     Nicky y Mirko." -> "Dominik editó Alto Mijares." Everything else
+     (list adds, "actualizó…") is left alone. */
+  const VERBS_BY_LANG = {
+    es: { climb: 'escaló en', edit: 'editó', editRe: /^\s*editó(?=\s|$)/ },
+    en: { climb: 'climbed at', edit: 'edited', editRe: /^\s*edited(?=\s|$)/ }
+  }
 
   const shortenAscentHeadlines = () => {
     if (!CONFIG.shortenAscentHeadlines) return
-    const verb = VERB_BY_LANG[document.documentElement.lang] || VERB_BY_LANG.en
+    const verbs = VERBS_BY_LANG[document.documentElement.lang] || VERBS_BY_LANG.en
 
     document.querySelectorAll('p.event-tagline').forEach(p => {
       if (p.dataset.shortened) return
 
-      // ascent events only (the ticks sit next to the tagline)
-      const box = p.closest('.event')
-      if (!box || !box.querySelector('.tick-item')) return
-
       const climber = p.querySelector(':scope > .climber')
+      if (!climber) return
+
+      // ascent events list ticks next to the tagline; edit events say so
+      const box = p.closest('.event')
+      let verb = null
+      if (box && box.querySelector('.tick-item')) verb = verbs.climb
+      else if (
+        climber.nextSibling &&
+        verbs.editRe.test(climber.nextSibling.textContent)
+      )
+        verb = verbs.edit
+      if (!verb) return
+
       // crag links carry a breadcrumb title ("World › Europe › Spain …")
       const crags = [...p.querySelectorAll(':scope > a')].filter(a =>
         (a.getAttribute('title') || '').includes('›')
       )
-      if (!climber || !crags.length) return
+      if (!crags.length) return
 
       // keep: climber, crag link(s), and everything from the first "•" /
       // event-* element onwards (CPR, karma, time)
