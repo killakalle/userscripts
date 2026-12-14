@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.5.0
+// @version       1.5.1
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
