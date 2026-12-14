@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @namespace    USO Archive
 @author       killakalle
-@version      0.7.26
+@version      0.7.27
 @license      NONE
 @preprocessor uso
 @name         theCrag - Cerulean Tide (modified)
@@ -586,11 +586,20 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
         border-radius: 3px;
     }
 
+    /* Announcements / warnings: calm amber tint with an accent edge instead
+       of a flat olive slab */
     .alert {
-        text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
-        background-color: #605916;
+        text-shadow: none;
+        background-color: rgba(217, 164, 65, 0.13);
         border: none;
+        border-left: 4px solid #d9a441;
+        border-radius: 4px;
         color: var(--text1);
+    }
+
+    .alert h3,
+    .alert .alert__icon {
+        color: #e8bd6a;
     }
 
     .alert.alert-new {
@@ -1721,26 +1730,10 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
     
     
     /* ==========================================================================
-       OpenStreetMap "Fake" Dark Mode & Leaflet UI Fixes
+       Map UI (Leaflet). Map tiles keep their original colours; only the
+       surrounding controls are themed.
        ========================================================================== */
-       
-    /* 1. Remove the filter from the parent container */
-    .leaflet-tile-pane {
-        filter: none !important;
-    }
-    
-    /* 2. Apply the dark mode filter directly to the map images */
-    .leaflet-tile-pane img {
-        filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(90%) !important;
-    }
-    
-    /* 3. EXCEPTIONS: Remove the filter if the image URL is from MapTiler, Satellite, or Terrain */
-    .leaflet-tile-pane img[src*="maptiler"],
-    .leaflet-tile-pane img[src*="satellite"],
-    .leaflet-tile-pane img[src*="terrain"] {
-        filter: none !important;
-    }
-    
+
     /* 4. Darken the map controls (Zoom, Fullscreen, Locate, Layers) */
     .leaflet-bar,
     .leaflet-bar a,
@@ -1784,37 +1777,11 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
     .tcm-label-arrow {
         border-bottom-color: var(--bg8) !important;
     }
-    /* 7. Convert the milky white area mask into a subtle dark shadow mask */
-    .leaflet-overlay-pane path[fill="#fff"],
-    .leaflet-overlay-pane path[fill="#ffffff"],
-    .tcm-f-base {
-        fill: var(--bg10) !important; 
-        fill-opacity: 0.25 !important; /* Lowered from 0.6 for a much lighter shadow */
-    }
-
-    /* 8. Tone down the bright white region boundary lines */
-    .leaflet-overlay-pane path[stroke="#fff"],
-    .leaflet-overlay-pane path[stroke="#ffffff"] {
-        stroke: var(--text4) !important;
-        stroke-opacity: 0.6 !important;
-    }
 
     /* ==========================================================================
-       OpenLayers "Locate/Edit node" Map Dark Mode Fixes
-       (the /locate boundary + POI editor renders with OpenLayers instead of
-       Leaflet, so none of the .leaflet-* rules above ever match here)
+       OpenLayers "Locate/Edit node" map UI (the /locate boundary + POI editor
+       renders with OpenLayers instead of Leaflet). Tiles keep their colours.
        ========================================================================== */
-
-    /* 1. Invert the map canvas the same way the Leaflet tiles are inverted.
-       OpenLayers draws tiles and drawn features onto a single <canvas> per
-       layer, so there's no per-tile <img src> to exclude satellite imagery
-       the way the Leaflet fix above does. Instead, the companion userscript
-       "Locate - Satellite layer dark mode fix.js" toggles a
-       .tc-satellite-active class on #map when the MapTiler satellite base
-       layer is selected, so the invert below only applies to the OSM tiles. */
-    #map:not(.tc-satellite-active) .ol-layer canvas {
-        filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(90%) !important;
-    }
 
     /* 2. Darken the zoom / fullscreen / locate-me / layer-switcher controls.
        All of these buttons live inside a wrapper carrying .ol-control. */
@@ -2349,4 +2316,97 @@ A deep blue theme for theCrag. As a dark theme, images and photos are slightly d
     svg:has(#onsightbg) .cprnum {fill:#E6E6E6}
     svg:has(#onsightbg) .cprnum.decay {fill:#99a}
     svg:has(#onsightbg) .cprnum.shadow {fill:#002137;stroke:#002137;stroke-width:3px;stroke-linejoin:round}
+
+    /* ==========================================================================
+       Seasonality widget (area page "Estacionalidad", incl. edit mode)
+       The chart is inline SVG with black / #333 text and white boxes baked in.
+       ========================================================================== */
+    .season-widget text,
+    .season-widget .barchart-v__label {
+        fill: var(--text2);
+    }
+
+    /* white line that trims the bar bottoms: match the page, not paper */
+    .season-widget .barchart-v__baseline-mask {
+        stroke: var(--bg8);
+    }
+
+    .season-widget .barchart-v__baseline {
+        stroke: var(--text3);
+    }
+
+    /* unticked month / closure boxes (ticked ones carry a different fill) */
+    .season-widget rect[fill="#ffffff"] {
+        fill: var(--bg9);
+        stroke: var(--text3);
+    }
+
+    .season-widget path[style*="fill:#000000"] {
+        fill: var(--text1) !important;
+        stroke: var(--bg9) !important;
+    }
+
+    .season-widget div[style*="color: #666"] {
+        color: var(--text3) !important;
+    }
+
+    /* ==========================================================================
+       Bulk edit: "Valores comunes para todas las vías" block
+       (the page ships its own light-blue inline <style>)
+       ========================================================================== */
+    body .bulkedit-common {
+        background-color: var(--bg8);
+        border: 1px solid var(--bg4);
+        border-radius: 4px;
+        color: var(--text2);
+    }
+
+    body .bulkedit-common__toggle {
+        color: var(--text1);
+    }
+
+    body .bulkedit-common__count,
+    body .bulkedit-common__hint {
+        color: var(--text3);
+    }
+
+    body .bulkedit-common--applied,
+    body .bulkedit-row.bulkedit-common--applied,
+    body .select2-container.bulkedit-common--applied .select2-choices,
+    body .select2-container.bulkedit-common--applied .select2-choice {
+        background-color: var(--bg4);
+        background-image: none;
+    }
+
+    body .select2-search-choice.bulkedit-common--applied {
+        background: var(--bg4);
+        border-color: var(--bg2);
+    }
+
+    body .bulkedit-row--lineabove {
+        border-top-color: var(--bg4);
+    }
+
+    body .bulkedit-common label {
+        color: var(--text2);
+    }
+
+    /* ==========================================================================
+       "Climbed in month" facet (month grid in the filter bar)
+       ========================================================================== */
+    .facet-month-grid label {
+        background: var(--bg8) !important;
+        border-color: var(--bg4) !important;
+        color: var(--text2);
+    }
+
+    .facet-month-grid label:hover {
+        border-color: var(--text4) !important;
+    }
+
+    .facet-month-grid label:has(input:checked) {
+        background: var(--bg4) !important;
+        border-color: var(--text4) !important;
+        color: var(--text1);
+    }
 }
