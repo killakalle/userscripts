@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.7.4
+// @version      1.8.1
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -31,7 +31,8 @@
     removeSeasonalitySection: true,
     removeChartSummarySentences: true,
     removeTicktypesSection: true,
-    removeKeywordCloud: true
+    removeKeywordCloud: true,
+    hideConvertWhenFrench: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -54,6 +55,18 @@
 
   /* ==================== REMOVE CONTEXTO DE GRADO ==================== */
 
+  // The grade context line is removed below, so remember what it said first.
+  let gradeContextIsFrench = false
+
+  // With a French grade context the "Convertir" toggles (title + activity
+  // header) have nothing to convert to.
+  function hideConvertButtons () {
+    if (!CONFIG.hideConvertWhenFrench || !gradeContextIsFrench) return
+    document.querySelectorAll('.fn-toggle-grade-convert').forEach(el => {
+      el.style.setProperty('display', 'none', 'important')
+    })
+  }
+
   function removeContextoDeGrado () {
     const statsUl = document.querySelector('.headline__guts ul.stats')
     if (!statsUl) return
@@ -70,6 +83,8 @@
         label.includes('contexto de grado') ||
         label.includes('grade context')
       ) {
+        const code = (li.querySelector('a')?.textContent || '').trim()
+        if (code.toUpperCase() === 'FR') gradeContextIsFrench = true
         li.remove()
       }
     })
@@ -557,32 +572,23 @@
       /* Desktop: keep them inline with the list */
       .tc-route-nav-li { display: inline-flex; align-items: center; }
       
-      /* Mobile: Overlay them on the edges */
+      /* Mobile: own full-width row (in flow, so it never covers the content) */
       @media (max-width: 767px) {
-        .headline__guts {
-          position: relative; /* Create a boundary for the arrows */
-        }
-
         .tc-route-nav-li {
-          position: absolute;
-          left: 0;
-          right: 0;
-          top: 50%; /* Center vertically relative to the header guts */
-          transform: translateY(-50%);
           display: flex !important;
           justify-content: space-between;
+          align-items: center;
           width: 100%;
-          pointer-events: none; /* Let clicks pass through the invisible middle bar */
-          z-index: 10;
+          list-style: none;
+          margin: 0 0 6px;
         }
 
         .tc-nav-prev, .tc-nav-next {
-          pointer-events: auto; /* Re-enable clicks for the arrows themselves */
-          font-size: 32px !important;
-          padding: 15px 10px !important;
-          background: rgba(255, 255, 255, 0.1); /* Subtle visibility */
+          font-size: 26px !important;
+          padding: 4px 18px !important;
+          background: rgba(127, 127, 127, 0.15);
           border-radius: 4px;
-          line-height: 1;
+          line-height: 1.2;
         }
 
         /* Ascent links: pill matching the .ai-tag height (18px).
@@ -613,11 +619,6 @@
           right: -6px;
         }
 
-        /* Adjust the actual list so it doesn't overlap text if possible */
-        .headline__guts ul.stats {
-          padding: 0 40px !important; /* Give the text some breathing room from the arrows */
-          text-align: center;
-        }
       }
 
       /* Grade Comparison Tags - Cerulean Tide Integration */
@@ -660,6 +661,7 @@
   function init () {
     injectMobileStyles() // Now this works because the function is defined
     removeContextoDeGrado()
+    hideConvertButtons()
     removeAggregateRatingDiv()
     addRouteNavigationArrows()
     removeBetaSection()
