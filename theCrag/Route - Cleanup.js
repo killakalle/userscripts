@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.8.1
+// @version      1.8.2
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -572,24 +572,18 @@
       /* Desktop: keep them inline with the list */
       .tc-route-nav-li { display: inline-flex; align-items: center; }
       
-      /* Mobile: own full-width row (in flow, so it never covers the content) */
+      /* Mobile: narrow arrows hugging the left/right edge of the stats block */
       @media (max-width: 767px) {
-        .tc-route-nav-li {
-          display: flex !important;
-          justify-content: space-between;
-          align-items: center;
-          width: 100%;
-          list-style: none;
-          margin: 0 0 6px;
+        .headline__guts ul.stats { position: relative; padding-left: 38px !important; padding-right: 38px !important; }
+        .tc-route-nav-li { display: contents !important; }
+        .tc-route-nav-li a {
+          position: absolute; top: 0; bottom: 0; width: 30px;
+          display: flex; align-items: center; justify-content: center;
+          padding: 0 !important; font-size: 22px !important; line-height: 1;
+          background: rgba(127, 127, 127, 0.15); border-radius: 4px;
         }
-
-        .tc-nav-prev, .tc-nav-next {
-          font-size: 26px !important;
-          padding: 4px 18px !important;
-          background: rgba(127, 127, 127, 0.15);
-          border-radius: 4px;
-          line-height: 1.2;
-        }
+        .tc-route-nav-li a.tc-nav-prev { left: 0; }
+        .tc-route-nav-li a.tc-nav-next { right: 0; }
 
         /* Ascent links: pill matching the .ai-tag height (18px).
            An invisible ::after extends the tap target beyond the pill. */
