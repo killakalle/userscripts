@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.3.1
+// @version      1.4.0
 // @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, and definitively fix mobile overflow
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -33,7 +33,8 @@
     hideUntickedIcons: true,
     hideSportTag: true,
     addHtmlGuideLink: true,
-    fixMobileOverflow: true
+    fixMobileOverflow: true,
+    addNavigationArrows: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -106,6 +107,64 @@
       }
     `
     document.head.appendChild(style)
+  }
+
+  /* ==================== PREV/NEXT ARROWS ==================== */
+
+  // Same arrows as on route pages (see Route - Cleanup), for crags/sectors.
+  function addNavigationArrows () {
+    if (!CONFIG.addNavigationArrows) return
+    if ($('.tc-route-nav-li')) return
+
+    const prevLink = $("a[rel='prev']")
+    const nextLink = $("a[rel='next']")
+    if (!prevLink && !nextLink) return
+
+    const statsUl = $('.headline__guts ul.stats')
+    if (!statsUl) return
+
+    if (!$('#tc-nav-styles')) {
+      const style = document.createElement('style')
+      style.id = 'tc-nav-styles'
+      style.textContent = `
+        .tc-route-nav-li { display: inline-flex; align-items: center; }
+        .tc-route-nav-li a {
+          font-weight: bold; font-size: 20px; text-decoration: none;
+          padding: 10px; opacity: 0.75; color: inherit;
+          transition: opacity 0.15s ease; display: inline-block;
+        }
+        .tc-route-nav-li a:hover { opacity: 1; }
+        @media (max-width: 767px) {
+          .tc-route-nav-li {
+            display: flex !important; justify-content: space-between;
+            align-items: center; width: 100%; list-style: none;
+            margin: 0 0 6px;
+          }
+          .tc-route-nav-li a {
+            font-size: 26px; padding: 4px 18px; line-height: 1.2;
+            background: rgba(127, 127, 127, 0.15); border-radius: 4px;
+          }
+        }
+      `
+      document.head.appendChild(style)
+    }
+
+    const li = document.createElement('li')
+    li.className = 'tc-route-nav-li'
+
+    function arrow (link, symbol, label) {
+      const a = document.createElement('a')
+      a.href = link.href
+      a.textContent = symbol
+      a.title = label + ': ' + link.textContent.trim()
+      a.className = label === 'Previous' ? 'tc-nav-prev' : 'tc-nav-next'
+      return a
+    }
+
+    if (prevLink) li.appendChild(arrow(prevLink, '←', 'Previous'))
+    if (nextLink) li.appendChild(arrow(nextLink, '→', 'Next'))
+
+    statsUl.insertBefore(li, statsUl.firstElementChild)
   }
 
   /* ==================== ADD HTML GUIDE LINK ==================== */
@@ -295,6 +354,7 @@
     removeSponsors()
     hideUntickedIcons()
     addHtmlGuideLink()
+    addNavigationArrows()
   }
 
   init()
