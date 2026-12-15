@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.10.1
+// @version      1.10.2
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -697,8 +697,20 @@
       /* Total Sandbag: Danger Red */
       .tag-sandbag { background-color: #611111; color: #ff9999; border-color: #ef4444; }
 
-      /* Spacing for the new item */
-      .graid-stat-item { margin-top: 4px; display: block; }
+      /* Keep every stat on one baseline: centre items vertically */
+      .headline__guts ul.stats li:not(.tc-route-nav-li) {
+        display: inline-flex !important;
+        align-items: center;
+        vertical-align: middle;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+      }
+      .headline__guts ul.stats li > strong {
+        display: inline-flex;
+        align-items: center;
+        margin-right: 4px;
+      }
+      .headline__guts ul.stats li > strong .tc-stat-ico { vertical-align: middle; }
     `
     document.head.appendChild(style)
   }
