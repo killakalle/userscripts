@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.9.0
+// @version      1.10.2
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -556,37 +556,53 @@
     heading.remove()
   }
 
-  /* ==================== SHORT STAT LABELS (MOBILE) ==================== */
+  /* ==================== STAT ICONS ==================== */
 
-  const SHORT_LABELS = {
-    'longitud:': 'L:',
-    'length:': 'L:',
-    'parabolts:': 'B:',
-    'bolts:': 'B:',
-    'ascensiones:': 'Asc:',
-    'ascents:': 'Asc:'
+  // Inline SVG (24x24 grid, currentColor) so they follow the theme.
+  const SVG_ATTRS =
+    'class="tc-stat-ico" viewBox="0 0 24 24" aria-hidden="true"'
+  const STAT_ICONS = {
+    length:
+      '<svg ' + SVG_ATTRS + '><path d="M3 3h7M3 21h7M6.5 5.5v13M4.5 7.5l2-2 2 2M4.5 16.5l2 2 2-2M5 10h3M5 12h2M5 14h3"/>' +
+      '<path d="M15 3c-2 3.5 2 5.5 0 9s2 5.5 0 9"/><path d="M19 3c-1 2 1 3 0 5" stroke-dasharray="1.5 2.5"/></svg>',
+    bolts:
+      '<svg ' + SVG_ATTRS + '><rect x="2.5" y="6.5" width="19" height="11" rx="5.5" transform="rotate(-35 12 12)"/>' +
+      '<ellipse cx="8.5" cy="14.5" rx="2" ry="2.6" transform="rotate(-35 8.5 14.5)"/>' +
+      '<path d="M15.5 7.2l1.900 1.100v2.200l-1.900 1.100-1.900-1.100V8.300z"/></svg>',
+    ascents:
+      '<svg ' + SVG_ATTRS + '><circle cx="9" cy="4.5" r="2"/>' +
+      '<path d="M9 7.500l-3.500 3 1 2.500M9 7.500l3.500 3.500 2-4M8 12l3 3-1 6M5.5 21l2.500-5"/>' +
+      '<path d="M16 20c3-2 4.5-6 3.500-10M17.500 11.5l2-2 2 2"/></svg>'
   }
 
-  function shortenStatLabels () {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const apply = () => {
-      $all('.headline__guts ul.stats li > strong').forEach(strong => {
-        if (!strong.dataset.tcFull) {
-          const full = strong.textContent.trim()
-          if (!SHORT_LABELS[full.toLowerCase()]) return
-          strong.dataset.tcFull = full
-        }
-        const full = strong.dataset.tcFull
-        strong.textContent = mq.matches
-          ? SHORT_LABELS[full.toLowerCase()]
-          : full
-      })
-    }
-    apply()
-    if (!window.__tcShortLabelsBound) {
-      window.__tcShortLabelsBound = true
-      mq.addEventListener('change', apply)
-    }
+  const STAT_LABELS = {
+    'longitud:': 'length',
+    'length:': 'length',
+    'parabolts:': 'bolts',
+    'bolts:': 'bolts',
+    'ascensiones:': 'ascents',
+    'ascents:': 'ascents'
+  }
+
+  // Desktop: icon + label. Mobile: icon only (label hidden via CSS).
+  function addStatIcons () {
+    $all('.headline__guts ul.stats li > strong').forEach(strong => {
+      if (strong.dataset.tcIcon) return
+      const label = strong.textContent.trim()
+      const key = STAT_LABELS[label.toLowerCase()]
+      if (!key) return
+      // No value (nothing but the label, or "-"/"?" placeholders): hide it all
+      const li = strong.parentElement
+      const value = li.textContent.replace(label, '').replace(/[\s\-–?]/g, '')
+      if (!value) {
+        li.style.setProperty('display', 'none', 'important')
+        return
+      }
+      strong.dataset.tcIcon = key
+      strong.title = label.replace(/:$/, '')
+      strong.innerHTML =
+        STAT_ICONS[key] + '<span class="tc-stat-lbl">' + label + '</span>'
+    })
   }
 
   /* ==================== STYLES ==================== */
@@ -641,6 +657,17 @@
         right: -6px;
       }
 
+      /* Stat icons */
+      .tc-stat-ico {
+        width: 1.2em; height: 1.2em; vertical-align: -0.22em; margin-right: 4px;
+        fill: none; stroke: currentColor; stroke-width: 1.75;
+        stroke-linecap: round; stroke-linejoin: round;
+      }
+      @media (max-width: 767px) {
+        .tc-stat-lbl { display: none; }
+        .tc-stat-ico { width: 1.35em; height: 1.35em; margin-right: 2px; }
+      }
+
       /* Grade Comparison Tags - Cerulean Tide Integration */
       .ai-tag {
           display: inline-block;
@@ -670,8 +697,20 @@
       /* Total Sandbag: Danger Red */
       .tag-sandbag { background-color: #611111; color: #ff9999; border-color: #ef4444; }
 
-      /* Spacing for the new item */
-      .graid-stat-item { margin-top: 4px; display: block; }
+      /* Keep every stat on one baseline: centre items vertically */
+      .headline__guts ul.stats li:not(.tc-route-nav-li) {
+        display: inline-flex !important;
+        align-items: center;
+        vertical-align: middle;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+      }
+      .headline__guts ul.stats li > strong {
+        display: inline-flex;
+        align-items: center;
+        margin-right: 4px;
+      }
+      .headline__guts ul.stats li > strong .tc-stat-ico { vertical-align: middle; }
     `
     document.head.appendChild(style)
   }
@@ -684,7 +723,7 @@
     hideConvertButtons()
     removeAggregateRatingDiv()
     addRouteNavigationArrows()
-    shortenStatLabels()
+    addStatIcons()
     removeBetaSection()
     hideEmptyRouteHistory()
     removeWarningsSection()
