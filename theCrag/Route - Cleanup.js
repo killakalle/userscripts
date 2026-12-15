@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.8.2
+// @version      1.9.0
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -364,12 +364,6 @@
     li.innerHTML = `<strong>grAId:</strong> `
     li.appendChild(gradeSpan)
 
-    // Append remaining text (e.g. " [6b+ - 6c]")
-    const remainder = graidValue.slice(aiGrade.length)
-    if (remainder.trim()) {
-      li.appendChild(document.createTextNode(remainder))
-    }
-
     // Append the calculated tag
     if (tagHtml) {
       li.insertAdjacentHTML('beforeend', tagHtml)
@@ -562,6 +556,39 @@
     heading.remove()
   }
 
+  /* ==================== SHORT STAT LABELS (MOBILE) ==================== */
+
+  const SHORT_LABELS = {
+    'longitud:': 'L:',
+    'length:': 'L:',
+    'parabolts:': 'B:',
+    'bolts:': 'B:',
+    'ascensiones:': 'Asc:',
+    'ascents:': 'Asc:'
+  }
+
+  function shortenStatLabels () {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const apply = () => {
+      $all('.headline__guts ul.stats li > strong').forEach(strong => {
+        if (!strong.dataset.tcFull) {
+          const full = strong.textContent.trim()
+          if (!SHORT_LABELS[full.toLowerCase()]) return
+          strong.dataset.tcFull = full
+        }
+        const full = strong.dataset.tcFull
+        strong.textContent = mq.matches
+          ? SHORT_LABELS[full.toLowerCase()]
+          : full
+      })
+    }
+    apply()
+    if (!window.__tcShortLabelsBound) {
+      window.__tcShortLabelsBound = true
+      mq.addEventListener('change', apply)
+    }
+  }
+
   /* ==================== STYLES ==================== */
 
   function injectMobileStyles () {
@@ -578,41 +605,40 @@
         .tc-route-nav-li { display: contents !important; }
         .tc-route-nav-li a {
           position: absolute; top: 0; bottom: 0; width: 30px;
-          display: flex; align-items: center; justify-content: center;
+          display: flex !important; align-items: center; justify-content: center;
           padding: 0 !important; font-size: 22px !important; line-height: 1;
           background: rgba(127, 127, 127, 0.15); border-radius: 4px;
         }
         .tc-route-nav-li a.tc-nav-prev { left: 0; }
         .tc-route-nav-li a.tc-nav-next { right: 0; }
+      }
 
-        /* Ascent links: pill matching the .ai-tag height (18px).
-           An invisible ::after extends the tap target beyond the pill. */
-        .headline__guts ul.stats a[href$="/ascents"],
-        .headline__guts ul.stats a[href*="/ascents/by/"] {
-          position: relative;
-          display: inline-block;
-          box-sizing: border-box;
-          height: 18px;
-          line-height: 16px;
-          padding: 0 8px;
-          margin: 0 2px;
-          font-weight: 700;
-          vertical-align: middle;
-          border-radius: 10px;
-          background: rgba(127, 127, 127, 0.15);
-          border: 1px solid rgba(127, 127, 127, 0.35);
-          touch-action: manipulation;
-        }
-        .headline__guts ul.stats a[href$="/ascents"]::after,
-        .headline__guts ul.stats a[href*="/ascents/by/"]::after {
-          content: '';
-          position: absolute;
-          top: -9px;
-          bottom: -9px;
-          left: -6px;
-          right: -6px;
-        }
-
+      /* Ascent links: pill matching the .ai-tag height (18px).
+         An invisible ::after extends the tap target beyond the pill. */
+      .headline__guts ul.stats a[href$="/ascents"],
+      .headline__guts ul.stats a[href*="/ascents/by/"] {
+        position: relative;
+        display: inline-block;
+        box-sizing: border-box;
+        height: 18px;
+        line-height: 16px;
+        padding: 0 8px;
+        margin: 0 2px;
+        font-weight: 700;
+        vertical-align: middle;
+        border-radius: 10px;
+        background: rgba(127, 127, 127, 0.15);
+        border: 1px solid rgba(127, 127, 127, 0.35);
+        touch-action: manipulation;
+      }
+      .headline__guts ul.stats a[href$="/ascents"]::after,
+      .headline__guts ul.stats a[href*="/ascents/by/"]::after {
+        content: '';
+        position: absolute;
+        top: -9px;
+        bottom: -9px;
+        left: -6px;
+        right: -6px;
       }
 
       /* Grade Comparison Tags - Cerulean Tide Integration */
@@ -658,6 +684,7 @@
     hideConvertButtons()
     removeAggregateRatingDiv()
     addRouteNavigationArrows()
+    shortenStatLabels()
     removeBetaSection()
     hideEmptyRouteHistory()
     removeWarningsSection()
