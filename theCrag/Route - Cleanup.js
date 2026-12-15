@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.10.0
+// @version      1.10.1
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -591,6 +591,13 @@
       const label = strong.textContent.trim()
       const key = STAT_LABELS[label.toLowerCase()]
       if (!key) return
+      // No value (nothing but the label, or "-"/"?" placeholders): hide it all
+      const li = strong.parentElement
+      const value = li.textContent.replace(label, '').replace(/[\s\-–?]/g, '')
+      if (!value) {
+        li.style.setProperty('display', 'none', 'important')
+        return
+      }
       strong.dataset.tcIcon = key
       strong.title = label.replace(/:$/, '')
       strong.innerHTML =
