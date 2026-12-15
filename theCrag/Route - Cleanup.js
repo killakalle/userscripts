@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.10.2
+// @version      1.10.3
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -32,7 +32,8 @@
     removeChartSummarySentences: true,
     removeTicktypesSection: true,
     removeKeywordCloud: true,
-    hideConvertWhenFrench: true
+    hideConvertWhenFrench: true,
+    unlinkStyleBand: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -556,6 +557,20 @@
     heading.remove()
   }
 
+  /* ==================== STYLE BAND (DEPORTIVA) ==================== */
+
+  // The big coloured style banner links to a filtered route list, which only
+  // causes accidental navigation. Keep the look, drop the link.
+  function unlinkStyleBand () {
+    if (!CONFIG.unlinkStyleBand) return
+    $all('.style-band a[href]').forEach(a => {
+      a.removeAttribute('href')
+      a.removeAttribute('title')
+      a.style.setProperty('pointer-events', 'none', 'important')
+      a.style.setProperty('cursor', 'default', 'important')
+    })
+  }
+
   /* ==================== STAT ICONS ==================== */
 
   // Inline SVG (24x24 grid, currentColor) so they follow the theme.
@@ -724,6 +739,7 @@
     removeAggregateRatingDiv()
     addRouteNavigationArrows()
     addStatIcons()
+    unlinkStyleBand()
     removeBetaSection()
     hideEmptyRouteHistory()
     removeWarningsSection()
