@@ -2,8 +2,8 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.2.4
-// @description   Removes unnecessary stuff from the dashboard, hides "favorite" events, cleans up tick items, and highlights classic routes.
+// @version       1.5.1
+// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
@@ -22,7 +22,9 @@
   const CONFIG = {
     hideStaticElements: true,
     hideFavoriteEvents: true,
+    hideListEvents: true,
     cleanTickItems: true,
+    shortenAscentHeadlines: true,
     highlightClassicTags: true
   }
 
@@ -54,6 +56,20 @@
       document.querySelectorAll('.event').forEach(event => {
         // Check if the event contains the heart icon container
         if (event.querySelector('.event-favorite')) {
+          event.style.display = 'none'
+        }
+      })
+    }
+
+    // "X added an item to the list Y in Z" events: no interest
+    if (CONFIG.hideListEvents) {
+      document.querySelectorAll('.event').forEach(event => {
+        if (
+          event.querySelector(
+            'p.event-tagline > a[href*="/lista/"], p.event-tagline > a[href*="/list/"]'
+          ) &&
+          !event.querySelector('.tick-item')
+        ) {
           event.style.display = 'none'
         }
       })
@@ -114,6 +130,83 @@
     })
   }
 
+  /* ==================== 2b. SHORT ASCENT HEADLINES ==================== */
+  /* "Mara encadenó una vía a vista y escaló 2 vías más en Algímia y ha
+     mencionado Echedey." -> "Mara escaló en Algímia." The ticked routes
+     below already say the rest. Edit events get the same treatment:
+     "Dominik editó algunas zonas y una vía en Alto Mijares y ha mencionado
+     Nicky y Mirko." -> "Dominik editó Alto Mijares." Everything else
+     (list adds, "actualizó…") is left alone. */
+  const VERBS_BY_LANG = {
+    es: { climb: 'escaló en', edit: 'editó', editRe: /^\s*editó(?=\s|$)/ },
+    en: { climb: 'climbed at', edit: 'edited', editRe: /^\s*edited(?=\s|$)/ }
+  }
+
+  const shortenAscentHeadlines = () => {
+    if (!CONFIG.shortenAscentHeadlines) return
+    const verbs = VERBS_BY_LANG[document.documentElement.lang] || VERBS_BY_LANG.en
+
+    document.querySelectorAll('p.event-tagline').forEach(p => {
+      if (p.dataset.shortened) return
+
+      const climber = p.querySelector(':scope > .climber')
+      if (!climber) return
+
+      // ascent events list ticks next to the tagline; edit events say so
+      const box = p.closest('.event')
+      let verb = null
+      if (box && box.querySelector('.tick-item')) verb = verbs.climb
+      else if (
+        climber.nextSibling &&
+        verbs.editRe.test(climber.nextSibling.textContent)
+      )
+        verb = verbs.edit
+      if (!verb) return
+
+      // crag links carry a breadcrumb title ("World › Europe › Spain …")
+      const crags = [...p.querySelectorAll(':scope > a')].filter(a =>
+        (a.getAttribute('title') || '').includes('›')
+      )
+      if (!crags.length) return
+
+      // keep: climber, crag link(s), and everything from the first "•" /
+      // event-* element onwards (CPR, karma, time)
+      const keep = new Set([climber, ...crags])
+      let tailStart = null
+      for (let n = crags[crags.length - 1].nextSibling; n; n = n.nextSibling) {
+        const isEvent =
+          n.nodeType === Node.ELEMENT_NODE && /\bevent-/.test(n.className)
+        const hasBullet =
+          n.nodeType === Node.TEXT_NODE && n.textContent.includes('•')
+        if (isEvent || hasBullet) {
+          tailStart = n
+          break
+        }
+      }
+
+      for (const n of [...p.childNodes]) {
+        if (keep.has(n)) continue
+        if (n === tailStart) break
+        n.remove()
+      }
+
+      // rebuild the sentence around the kept nodes
+      const sep = document.createTextNode(` ${verb} `)
+      climber.after(sep)
+      crags.forEach((a, i) => {
+        if (i > 0) a.before(document.createTextNode(', '))
+      })
+      const last = crags[crags.length - 1]
+      if (tailStart && tailStart.nodeType === Node.TEXT_NODE) {
+        const t = tailStart.textContent
+        tailStart.textContent = '. ' + t.slice(t.indexOf('•'))
+      } else {
+        last.after(document.createTextNode('. '))
+      }
+      p.dataset.shortened = 'true'
+    })
+  }
+
   /* ==================== 3. TAG HIGHLIGHTING ==================== */
   const highlightTags = node => {
     if (!CONFIG.highlightClassicTags) return
@@ -151,6 +244,7 @@
   const runAll = (root = document) => {
     hideElements()
     cleanTickItems()
+    shortenAscentHeadlines()
     highlightTags(root)
   }
 
@@ -171,6 +265,7 @@
     if (shouldRunCleaners) {
       hideElements()
       cleanTickItems()
+      shortenAscentHeadlines()
     }
   })
 
