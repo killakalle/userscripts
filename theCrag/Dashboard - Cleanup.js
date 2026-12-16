@@ -2,8 +2,8 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.5.1
-// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name editó Crag"), and highlights classic routes.
+// @version       1.5.2
+// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
@@ -135,11 +135,11 @@
      mencionado Echedey." -> "Mara escaló en Algímia." The ticked routes
      below already say the rest. Edit events get the same treatment:
      "Dominik editó algunas zonas y una vía en Alto Mijares y ha mencionado
-     Nicky y Mirko." -> "Dominik editó Alto Mijares." Everything else
+     Nicky y Mirko." -> "Dominik actualizó Alto Mijares." Everything else
      (list adds, "actualizó…") is left alone. */
   const VERBS_BY_LANG = {
-    es: { climb: 'escaló en', edit: 'editó', editRe: /^\s*editó(?=\s|$)/ },
-    en: { climb: 'climbed at', edit: 'edited', editRe: /^\s*edited(?=\s|$)/ }
+    es: { climb: 'escaló en', edit: 'actualizó', editRe: /^\s*editó(?=\s|$)/ },
+    en: { climb: 'climbed at', edit: 'updated', editRe: /^\s*edited(?=\s|$)/ }
   }
 
   const shortenAscentHeadlines = () => {
