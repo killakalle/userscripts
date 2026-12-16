@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.2.3
+// @version       1.2.4
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" events, cleans up tick items, and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
@@ -60,6 +60,31 @@
     }
   }
 
+  /* Hiding the bolts leaves the separator before it dangling ("15m,").
+     If nothing visible follows the hidden element, strip that trailing comma. */
+  const trimCommaBeforeHidden = el => {
+    for (let n = el.nextSibling; n; n = n.nextSibling) {
+      const hidden = n.nodeType === Node.ELEMENT_NODE && n.style.display === 'none'
+      if (!hidden && n.textContent.trim()) return
+    }
+    // last non-empty text node before the element, searching backwards
+    const lastText = node => {
+      if (node.nodeType === Node.TEXT_NODE)
+        return node.textContent.trim() ? node : null
+      for (let c = node.lastChild; c; c = c.previousSibling) {
+        const t = lastText(c)
+        if (t) return t
+      }
+      return null
+    }
+    for (let p = el.previousSibling; p; p = p.previousSibling) {
+      const t = lastText(p)
+      if (!t) continue
+      t.textContent = t.textContent.replace(/,\s*$/, '')
+      return
+    }
+  }
+
   /* ==================== 2. TICK ITEM CLEANUP ==================== */
   const cleanTickItems = () => {
     if (!CONFIG.cleanTickItems) return
@@ -73,6 +98,7 @@
 
       item.querySelectorAll('span.bolts').forEach(bolt => {
         bolt.style.setProperty('display', 'none', 'important')
+        trimCommaBeforeHidden(bolt)
       })
 
       const mainP = item.querySelector('p')
