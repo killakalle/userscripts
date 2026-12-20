@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.11.0
+// @version      2.11.1
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -482,6 +482,7 @@
   const MOBILE_VIEWER = true
 
   function openTopoViewer (topo) {
+    if (document.querySelector('.tm-viewer')) return
     const canvas = topo.$element?.[0]?.querySelector('.canvas')
     if (!canvas) return
     const w0 = canvas.offsetWidth,
@@ -675,18 +676,89 @@
     } catch (e) {}
   }
 
-  /* Touch devices: tap on a topo opens the viewer above. Mouse users keep
-     theCrag's own click zoom. */
+  /* Touch devices: every way into theCrag's own zoom opens the viewer above.
+     - tap on the topo background: handled here from raw touch events in the
+       capture phase. theCrag cancels the touchend of a tap, so the click it
+       relies on does not always arrive, which made the old zoom (or nothing)
+       appear at random. Taps on a route are left alone: they select it.
+     - theCrag's fullscreen button (also its autoZoom calls): redirected.
+     Mouse users keep theCrag's own click zoom. */
+  const hasTouch = () =>
+    window.matchMedia('(any-pointer: coarse)').matches ||
+    navigator.maxTouchPoints > 0
+
+  function topoOf (el) {
+    const div = el.closest?.('.phototopo')
+    return div ? window.jQuery?.(div).data('phototopo') : null
+  }
+
   function hookAutoZoom () {
     const proto = window.PhotoTopo?.prototype
     if (!MOBILE_VIEWER || !proto?.autoZoom || proto.tmZoomHooked) return
     const origZoom = proto.autoZoom
     proto.autoZoom = function () {
-      if (this.options.editable || !window.matchMedia('(pointer: coarse)').matches)
+      if (this.options.editable || !hasTouch())
         return origZoom.apply(this, arguments)
       openTopoViewer(this)
     }
     proto.tmZoomHooked = true
+  }
+
+  function hookTouchTaps () {
+    if (!MOBILE_VIEWER || window.tmTapHooked) return
+    window.tmTapHooked = true
+    let start = null
+    document.addEventListener(
+      'touchstart',
+      e => {
+        start = null
+        if (e.touches.length !== 1 || IS_TOPO_EDITOR) return
+        const t = e.target
+        if (t.tagName?.toLowerCase() !== 'svg' || !t.classList.contains('topooverlay'))
+          return
+        const topo = topoOf(t)
+        if (!topo || topo.options.editable || !topo.options.autoZoom) return
+        start = {
+          topo,
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+          time: Date.now()
+        }
+      },
+      { capture: true, passive: true }
+    )
+    document.addEventListener(
+      'touchend',
+      e => {
+        const s = start
+        start = null
+        if (!s || e.changedTouches.length !== 1) return
+        const t = e.changedTouches[0]
+        if (
+          Math.hypot(t.clientX - s.x, t.clientY - s.y) > 10 ||
+          Date.now() - s.time > 500
+        )
+          return
+        e.preventDefault() // no click through to the page below
+        openTopoViewer(s.topo)
+      },
+      { capture: true, passive: false }
+    )
+    document.addEventListener(
+      'click',
+      e => {
+        const btn = e.target.closest?.('.fn-topo-fullscreen')
+        if (!btn || !hasTouch()) return
+        const topo = topoOf(btn.closest('.phototopo-fsc') || btn)
+        const div = btn.closest('.phototopo-fsc')?.querySelector('.phototopo')
+        const t = topo || (div && window.jQuery?.(div).data('phototopo'))
+        if (!t || t.options.editable) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        openTopoViewer(t)
+      },
+      true
+    )
   }
 
   const overlapArea = (a, b) =>
@@ -1051,6 +1123,7 @@
   hookEdit()
   hookEventPos()
   hookAutoZoom()
+  hookTouchTaps()
   thinTopos() // topos are already built at document-end; thin them right away
   setTimeout(render, 1200)
   let t = null
