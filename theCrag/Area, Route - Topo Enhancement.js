@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.11.1
+// @version      2.11.2
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -263,7 +263,7 @@
     .topo-tick { position: absolute; width: calc(11px * var(--tm-s, 1)); height: calc(11px * var(--tm-s, 1)); background-size: contain; background-repeat: no-repeat; transform: translate(-50%, 0); pointer-events: none; z-index: 5; }
     .topo-tick.is-non-lead { box-shadow: 0 0 0 1.2px ${PURPLE_HIGHLIGHT}, 0 0 2px ${PURPLE_HIGHLIGHT} !important; border-radius: 2px; background-color: rgba(255,255,255,0.8); }
     .topo-tick.tick_dog { background-color: #c09b7a; border: 1px solid rgba(0,0,0,0.25); border-radius: 50%; padding: 1px; box-shadow: 0 0 2px rgba(0,0,0,0.25); box-sizing: content-box; transform: translate(-50%, 0) scale(0.75); transform-origin: center top; }
-    .topo-grade { position: absolute; font-size: calc(8px * var(--tm-s, 1)); line-height: calc(9px * var(--tm-s, 1)); border-radius: 2px; text-align: center; transform: translate(-50%, 0); pointer-events: none; z-index: 5; white-space: nowrap; border: calc(1px * var(--tm-p, 1)) solid #000 !important; font-weight: 700; padding: 0 calc(1px * var(--tm-s, 1)); }
+    .topo-grade { position: absolute; font-size: calc(6.5px * var(--tm-s, 1)); line-height: calc(7.5px * var(--tm-s, 1)); border-radius: 2px; text-align: center; transform: translate(-50%, 0); pointer-events: none; z-index: 5; white-space: nowrap; border: calc(0.7px * var(--tm-p, 1)) solid #000 !important; font-weight: 600; padding: 0 calc(1px * var(--tm-s, 1)); }
     ${
       HIDE_BOLTS && !/\/topo\/?$/.test(location.pathname)
         ? '.phototopo svg.topooverlay g.draw { display: none !important; }'
