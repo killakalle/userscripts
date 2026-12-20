@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.10.1
+// @version      2.11.0
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -288,6 +288,16 @@
     .phototopo svg.topooverlay.hide ~ .topo-leaders { display: none !important; }
   `
   document.head.appendChild(style)
+  const viewerStyle = document.createElement('style')
+  viewerStyle.textContent = `
+    .tm-viewer { position: fixed; inset: 0; z-index: 2147483000; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .tm-viewer-stage { position: absolute; overflow: hidden; transform-origin: 0 0; }
+    .tm-viewer-pan { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+    .tm-viewer .phototopo { margin: 0 !important; }
+    .tm-viewer .canvas img { max-width: none !important; width: 100% !important; height: 100% !important; }
+    .tm-viewer-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; font-size: 22px; line-height: 44px; padding: 0; z-index: 2; }
+  `
+  document.head.appendChild(viewerStyle)
 
   let styleMap = {},
     tickMap = {},
@@ -458,6 +468,225 @@
       return pos
     }
     proto.tmPosHooked = true
+  }
+
+  /*
+   * Touch topo viewer
+   * theCrag's tap-to-zoom scales the topo in place (no pan, stuck in the top
+   * part of a portrait screen). On touch devices a tap on the topo now opens a
+   * full screen viewer instead: pinch to zoom, drag to pan, double tap to
+   * zoom in / out, X to close. It asks the phone to go landscape; where that
+   * is not allowed (iOS, or a locked rotation) a wide topo is turned 90° so
+   * it still fills the screen. MOBILE_VIEWER = false restores theCrag's zoom.
+   */
+  const MOBILE_VIEWER = true
+
+  function openTopoViewer (topo) {
+    const canvas = topo.$element?.[0]?.querySelector('.canvas')
+    if (!canvas) return
+    const w0 = canvas.offsetWidth,
+      h0 = canvas.offsetHeight
+    if (!w0 || !h0) return
+
+    // static copy of the topo, including our grade / tick badges
+    const shell = document.createElement('div')
+    shell.className = 'phototopo'
+    shell.style.cssText = `position:relative;margin:0 !important;max-width:none;width:${w0}px;height:${h0}px`
+    const copy = canvas.cloneNode(true)
+    copy.removeAttribute('id')
+    copy.classList.remove('autozoom', 'zoomed', 'animate')
+    copy.style.transform = 'none'
+    copy.style.zIndex = 'auto'
+    // keep the photo, the drawing and our badges; drop buttons and palettes
+    ;[...copy.children].forEach(c => {
+      if (
+        !c.matches(
+          'img, svg.topooverlay, .topo-grade, .topo-tick, .topo-listicon, svg.topo-leaders'
+        )
+      )
+        c.remove()
+    })
+    copy.querySelectorAll('img[data-big]').forEach(i => {
+      i.src = i.getAttribute('data-big')
+    })
+    shell.appendChild(copy)
+
+    const root = document.createElement('div')
+    root.className = 'tm-viewer'
+    const stage = document.createElement('div')
+    stage.className = 'tm-viewer-stage'
+    const pan = document.createElement('div')
+    pan.className = 'tm-viewer-pan'
+    pan.appendChild(shell)
+    stage.appendChild(pan)
+    const close = document.createElement('button')
+    close.className = 'tm-viewer-close'
+    close.type = 'button'
+    close.textContent = '✕'
+    root.append(stage, close)
+    document.body.appendChild(root)
+    const prevOverflow = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+
+    let W = 0,
+      H = 0,
+      rotated = false,
+      s = 1,
+      tx = 0,
+      ty = 0,
+      fitS = 1
+    const MAX_ZOOM = 6 // times the fitted size
+
+    const clamp = () => {
+      const cw = w0 * s,
+        ch = h0 * s
+      tx = cw <= W ? (W - cw) / 2 : Math.min(0, Math.max(W - cw, tx))
+      ty = ch <= H ? (H - ch) / 2 : Math.min(0, Math.max(H - ch, ty))
+    }
+    const apply = () => {
+      clamp()
+      pan.style.transform = `translate(${tx}px,${ty}px) scale(${s})`
+    }
+    const layout = () => {
+      const vw = window.innerWidth,
+        vh = window.innerHeight
+      // a wide topo on a portrait screen is turned sideways
+      rotated = vh > vw && w0 > h0 * 1.1
+      W = rotated ? vh : vw
+      H = rotated ? vw : vh
+      stage.style.cssText = `width:${W}px;height:${H}px;${
+        rotated ? `left:${vw}px;top:0;transform:rotate(90deg)` : 'left:0;top:0'
+      }`
+      fitS = Math.min(W / w0, H / h0)
+      s = fitS
+      tx = ty = 0
+      apply()
+    }
+    // screen point -> stage point
+    const local = e =>
+      rotated
+        ? { x: e.clientY, y: window.innerWidth - e.clientX }
+        : { x: e.clientX, y: e.clientY }
+    const zoomAt = (p, ns) => {
+      ns = Math.min(fitS * MAX_ZOOM, Math.max(fitS, ns))
+      tx = p.x - ((p.x - tx) * ns) / s
+      ty = p.y - ((p.y - ty) * ns) / s
+      s = ns
+    }
+
+    const ptrs = new Map()
+    let lastTap = 0,
+      lastTapPt = null,
+      moved = false
+    stage.style.touchAction = 'none'
+    root.addEventListener('pointerdown', e => {
+      if (e.target === close) return
+      try {
+        root.setPointerCapture(e.pointerId)
+      } catch (err) {}
+      ptrs.set(e.pointerId, local(e))
+      moved = false
+    })
+    root.addEventListener('pointermove', e => {
+      const prev = ptrs.get(e.pointerId)
+      if (!prev) return
+      const cur = local(e)
+      if (ptrs.size === 1) {
+        tx += cur.x - prev.x
+        ty += cur.y - prev.y
+        if (Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5) moved = true
+      } else if (ptrs.size === 2) {
+        const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1]
+        const prevMid = { x: (prev.x + other.x) / 2, y: (prev.y + other.y) / 2 }
+        const curMid = { x: (cur.x + other.x) / 2, y: (cur.y + other.y) / 2 }
+        const prevD = Math.hypot(prev.x - other.x, prev.y - other.y) || 1
+        const curD = Math.hypot(cur.x - other.x, cur.y - other.y) || 1
+        zoomAt(prevMid, (s * curD) / prevD)
+        tx += curMid.x - prevMid.x
+        ty += curMid.y - prevMid.y
+        moved = true
+      }
+      ptrs.set(e.pointerId, cur)
+      apply()
+    })
+    const up = e => {
+      if (!ptrs.has(e.pointerId)) return
+      const pt = ptrs.get(e.pointerId)
+      const single = ptrs.size === 1
+      ptrs.delete(e.pointerId)
+      if (!single || moved || e.type === 'pointercancel') return
+      // double tap: zoom in on the spot, or back to fit
+      const now = Date.now()
+      if (
+        now - lastTap < 350 &&
+        lastTapPt &&
+        Math.hypot(pt.x - lastTapPt.x, pt.y - lastTapPt.y) < 30
+      ) {
+        zoomAt(pt, s > fitS * 1.05 ? fitS : fitS * 3)
+        apply()
+        lastTap = 0
+      } else {
+        lastTap = now
+        lastTapPt = pt
+      }
+    }
+    root.addEventListener('pointerup', up)
+    root.addEventListener('pointercancel', up)
+    root.addEventListener(
+      'wheel',
+      e => {
+        e.preventDefault()
+        zoomAt(local(e), s * Math.exp(-e.deltaY * 0.002))
+        apply()
+      },
+      { passive: false }
+    )
+
+    const shut = () => {
+      window.removeEventListener('resize', layout)
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onFs)
+      document.documentElement.style.overflow = prevOverflow
+      try {
+        screen.orientation?.unlock?.()
+      } catch (e) {}
+      root.remove()
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
+    }
+    const onKey = e => e.key === 'Escape' && shut()
+    // leaving fullscreen with the system gesture also closes the viewer
+    let wasFs = false
+    const onFs = () => {
+      if (document.fullscreenElement) wasFs = true
+      else if (wasFs) shut()
+    }
+    close.addEventListener('click', shut)
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onFs)
+    window.addEventListener('resize', layout)
+    layout()
+
+    // best effort: real fullscreen + landscape (Android Chrome); the 90°
+    // turn above covers phones that refuse
+    try {
+      const req = root.requestFullscreen?.()
+      req?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {}))
+      req?.catch?.(() => {})
+    } catch (e) {}
+  }
+
+  /* Touch devices: tap on a topo opens the viewer above. Mouse users keep
+     theCrag's own click zoom. */
+  function hookAutoZoom () {
+    const proto = window.PhotoTopo?.prototype
+    if (!MOBILE_VIEWER || !proto?.autoZoom || proto.tmZoomHooked) return
+    const origZoom = proto.autoZoom
+    proto.autoZoom = function () {
+      if (this.options.editable || !window.matchMedia('(pointer: coarse)').matches)
+        return origZoom.apply(this, arguments)
+      openTopoViewer(this)
+    }
+    proto.tmZoomHooked = true
   }
 
   const overlapArea = (a, b) =>
@@ -821,6 +1050,7 @@
   hookHighlight()
   hookEdit()
   hookEventPos()
+  hookAutoZoom()
   thinTopos() // topos are already built at document-end; thin them right away
   setTimeout(render, 1200)
   let t = null
