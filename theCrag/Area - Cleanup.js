@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.4.1
-// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, and definitively fix mobile overflow
+// @version      1.5.1
+// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
@@ -34,7 +34,9 @@
     hideSportTag: true,
     addHtmlGuideLink: true,
     fixMobileOverflow: true,
-    addNavigationArrows: true
+    addNavigationArrows: true,
+    sunShadeMarker: true,
+    routeListIcons: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -107,6 +109,118 @@
       }
     `
     document.head.appendChild(style)
+  }
+
+  /* ==================== SUN/SHADE SWITCH MARKER ==================== */
+
+  // The sun/shade bar (supporter feature) only shows coloured slices and the
+  // "08 AM / 06 PM" range. Replace the range labels with a small triangle and
+  // the time of the main sun<->shade switch of the day. Exact times come from
+  // the (pre-rendered) Sun Shade modal's summary list.
+  const SUNSHADE_IGNORE_LAST_MIN = 90 // switches this close to the end of the bar are irrelevant (sun is going down)
+  const SUNSHADE_IGNORE_FIRST_MIN = 30 // same at the start of the bar (sun just came up)
+
+  // "02:16 PM", "14:16", "08 AM", "18" -> minutes since midnight
+  function parseClock (str) {
+    const m = /(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(str || '')
+    if (!m) return null
+    let h = parseInt(m[1], 10)
+    const min = m[2] ? parseInt(m[2], 10) : 0
+    if (m[3]) h = (h % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0)
+    return h * 60 + min
+  }
+
+  function fmt24 (min) {
+    const h = Math.floor(min / 60)
+    const m = Math.round(min % 60)
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0')
+  }
+
+  function addSunShadeMarker () {
+    if (!CONFIG.sunShadeMarker) return
+
+    const target = $('#sun-shade-chart-target')
+    if (!target || $('.tc-sunshade-marker', target)) return
+
+    const labels = $all('.day_times span', target)
+    const modal = $('#sun-shade-chart_modal')
+    if (labels.length < 2 || !modal) return
+
+    const barStart = parseClock(labels[0].textContent)
+    const barEnd = parseClock(labels[labels.length - 1].textContent)
+    if (barStart === null || barEnd === null || barEnd <= barStart) return
+
+    // Intervals: [{ sunny, start, end }]
+    const intervals = $all('li.shady, li.sunny', modal)
+      .filter(li => $('.marker', li))
+      .map(li => {
+        const times = li.textContent.match(/\d{1,2}:\d{2}\s*(?:AM|PM)?/gi) || []
+        return {
+          sunny: li.classList.contains('sunny'),
+          start: parseClock(times[0]),
+          end: parseClock(times[1])
+        }
+      })
+      .filter(i => i.start !== null && i.end !== null)
+    if (intervals.length < 2) return
+
+    // Candidate switches: boundary between two intervals, not right at the start or end of the bar
+    const candidates = []
+    for (let i = 1; i < intervals.length; i++) {
+      const prev = intervals[i - 1]
+      const next = intervals[i]
+      if (prev.sunny === next.sunny) continue
+      if (next.start > barEnd - SUNSHADE_IGNORE_LAST_MIN) continue
+      if (next.start < barStart + SUNSHADE_IGNORE_FIRST_MIN) continue
+      candidates.push({
+        time: next.start,
+        toSun: next.sunny,
+        weight: Math.max(prev.end - prev.start, next.end - next.start)
+      })
+    }
+    if (!candidates.length) return
+    candidates.sort((a, b) => b.weight - a.weight)
+    const sw = candidates[0]
+
+    if (!$('#tc-sunshade-styles')) {
+      const style = document.createElement('style')
+      style.id = 'tc-sunshade-styles'
+      style.textContent = `
+        .day_times.tc-sunshade-has-marker { position: relative; }
+        .day_times.tc-sunshade-has-marker > span { visibility: hidden; }
+        .tc-sunshade-marker {
+          position: absolute; top: 2px; left: 0; right: 0; height: 24px;
+          font-size: 12px; line-height: 1.2; pointer-events: none;
+        }
+        .tc-sunshade-marker::before {
+          content: ''; position: absolute; top: 0; left: var(--tc-pos);
+          transform: translateX(-50%); width: 0; height: 0;
+          border-left: 5px solid transparent; border-right: 5px solid transparent;
+          border-bottom: 6px solid currentColor;
+        }
+        .tc-sunshade-marker > span {
+          position: absolute; top: 8px; white-space: nowrap;
+          transform: translateX(-50%);
+          /* centred under the triangle, but kept inside the bar (label is ~34px wide) */
+          left: clamp(17px, var(--tc-pos), calc(100% - 17px));
+        }
+      `
+      document.head.appendChild(style)
+    }
+
+    const pct = Math.min(100, Math.max(0, ((sw.time - barStart) / (barEnd - barStart)) * 100))
+    const dayTimes = labels[0].parentElement
+    dayTimes.classList.add('tc-sunshade-has-marker')
+    dayTimes.title = fmt24(barStart) + '–' + fmt24(barEnd)
+
+    const marker = document.createElement('div')
+    marker.className = 'tc-sunshade-marker'
+    marker.style.setProperty('--tc-pos', pct + '%')
+    marker.title = (sw.toSun ? 'Sun from ' : 'Shade from ') + fmt24(sw.time)
+    const label = document.createElement('span')
+    label.textContent = fmt24(sw.time)
+    marker.appendChild(label)
+    dayTimes.appendChild(marker)
   }
 
   /* ==================== PREV/NEXT ARROWS ==================== */
@@ -342,9 +456,64 @@
     })
   }
 
+  /* ==================== ROUTE LIST ICONS (LENGTH / BOLTS) ==================== */
+
+  // theCrag draws the bolt count with a black carabiner image that vanishes
+  // on dark themes. Replace it, and prefix the length, with inline SVG icons
+  // (currentColor) identical to the ones on the route page (Route - Cleanup).
+  const SVG_ATTRS = 'class="tc-stat-ico" viewBox="0 0 24 24" aria-hidden="true"'
+  const ICON_LENGTH =
+    '<svg ' + SVG_ATTRS + '><rect x="4" y="3" width="6" height="18" rx="1.5"/>' +
+    '<path d="M10 7H7.5M10 11H8.5M10 15H7.5M10 19H8.5"/>' +
+    '<path d="M17 3v18M14.5 5.5L17 3l2.5 2.5M14.5 18.5L17 21l2.5-2.5"/></svg>'
+  const ICON_BOLTS =
+    '<svg ' + SVG_ATTRS + '><g transform="rotate(-45 12 12)"><path d="M2 10.8l1.5-.8H11v4H3.5L2 13.2z"/><path d="M7 10v4"/><path d="M11 11h5.5M11 13h5.5"/><path d="M15 8.5v7"/><rect x="16.5" y="9" width="3" height="6" rx=".5"/><path d="M19.5 11h2v2h-2"/></g></svg>'
+
+  function addRouteListIcons () {
+    if (!CONFIG.routeListIcons) return
+    $all('span.attr').forEach(attr => {
+      if (attr.dataset.tcIcons) return
+      const bolts = attr.querySelector(':scope > .bolts')
+      // length is the bare text before the bolts, e.g. " 25m, "
+      const textNode = Array.from(attr.childNodes).find(
+        n => n.nodeType === Node.TEXT_NODE && /\d\s*m\b/.test(n.textContent)
+      )
+      if (!bolts && !textNode) return
+      attr.dataset.tcIcons = '1'
+
+      if (bolts) {
+        const clip = bolts.querySelector('.clip')
+        if (clip) clip.outerHTML = ICON_BOLTS
+      }
+      if (textNode) {
+        const m = textNode.textContent.match(/\d+(?:[.,]\d+)?\s*m\b/)
+        const span = document.createElement('span')
+        span.className = 'tc-stat-len'
+        span.innerHTML = ICON_LENGTH + m[0].replace(/\s+/g, '')
+        textNode.replaceWith(span, document.createTextNode(bolts ? ' ' : ''))
+      }
+    })
+  }
+
+  function injectListIconStyles () {
+    if (document.getElementById('tc-list-icon-styles')) return
+    const style = document.createElement('style')
+    style.id = 'tc-list-icon-styles'
+    style.textContent = `
+      .tc-stat-ico {
+        width: 1.2em; height: 1.2em; vertical-align: -0.22em; margin-right: 2px;
+        fill: none; stroke: currentColor; stroke-width: 1.75;
+        stroke-linecap: round; stroke-linejoin: round;
+      }
+      .tc-stat-len { margin-right: 6px; white-space: nowrap; }
+    `
+    document.head.appendChild(style)
+  }
+
   /* ==================== RUN ==================== */
 
   function init () {
+    injectListIconStyles()
     fixMobileOverflow()
     hideInternalTags()
     hideSportTags()
@@ -356,6 +525,8 @@
     hideUntickedIcons()
     addHtmlGuideLink()
     addNavigationArrows()
+    addSunShadeMarker()
+    addRouteListIcons()
   }
 
   init()

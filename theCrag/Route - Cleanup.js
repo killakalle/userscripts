@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.10.3
+// @version      1.11.2
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -578,12 +578,11 @@
     'class="tc-stat-ico" viewBox="0 0 24 24" aria-hidden="true"'
   const STAT_ICONS = {
     length:
-      '<svg ' + SVG_ATTRS + '><path d="M3 3h7M3 21h7M6.5 5.5v13M4.5 7.5l2-2 2 2M4.5 16.5l2 2 2-2M5 10h3M5 12h2M5 14h3"/>' +
-      '<path d="M15 3c-2 3.5 2 5.5 0 9s2 5.5 0 9"/><path d="M19 3c-1 2 1 3 0 5" stroke-dasharray="1.5 2.5"/></svg>',
+      '<svg ' + SVG_ATTRS + '><rect x="4" y="3" width="6" height="18" rx="1.500"/>' +
+      '<path d="M10 7H7.500M10 11H8.500M10 15H7.500M10 19H8.500"/>' +
+      '<path d="M17 3v18M14.500 5.500L17 3l2.500 2.500M14.500 18.500L17 21l2.500-2.500"/></svg>',
     bolts:
-      '<svg ' + SVG_ATTRS + '><rect x="2.5" y="6.5" width="19" height="11" rx="5.5" transform="rotate(-35 12 12)"/>' +
-      '<ellipse cx="8.5" cy="14.5" rx="2" ry="2.6" transform="rotate(-35 8.5 14.5)"/>' +
-      '<path d="M15.5 7.2l1.900 1.100v2.200l-1.900 1.100-1.900-1.100V8.300z"/></svg>',
+      '<svg ' + SVG_ATTRS + '><g transform="rotate(-45 12 12)"><path d="M2 10.8l1.5-.8H11v4H3.5L2 13.2z"/><path d="M7 10v4"/><path d="M11 11h5.5M11 13h5.5"/><path d="M15 8.5v7"/><rect x="16.5" y="9" width="3" height="6" rx=".5"/><path d="M19.5 11h2v2h-2"/></g></svg>',
     ascents:
       '<svg ' + SVG_ATTRS + '><circle cx="9" cy="4.5" r="2"/>' +
       '<path d="M9 7.500l-3.500 3 1 2.500M9 7.500l3.500 3.500 2-4M8 12l3 3-1 6M5.5 21l2.500-5"/>' +
