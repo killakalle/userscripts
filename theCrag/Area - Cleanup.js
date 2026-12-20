@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.5.1
+// @version      1.6.0
 // @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -36,7 +36,8 @@
     fixMobileOverflow: true,
     addNavigationArrows: true,
     sunShadeMarker: true,
-    routeListIcons: true
+    routeListIcons: true,
+    streamlineHeader: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -510,6 +511,80 @@
     document.head.appendChild(style)
   }
 
+  /* ==================== STREAMLINE HEADER ==================== */
+
+  // Heading byline: keep only "N routes" (+ HTML Guide); drop "All Sport climbing"
+  // and "in sector". Stats: drop grade context, ascents get icon + pill like
+  // on route pages.
+  const ASCENT_ICON =
+    '<svg class="tc-stat-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="4.5" r="2"/>' +
+    '<path d="M9 7.500l-3.500 3 1 2.500M9 7.500l3.500 3.500 2-4M8 12l3 3-1 6M5.5 21l2.500-5"/>' +
+    '<path d="M16 20c3-2 4.5-6 3.500-10M17.500 11.5l2-2 2 2"/></svg>'
+
+  function streamlineHeader () {
+    if (!CONFIG.streamlineHeader) return
+
+    if (!$('#tc-area-header-styles')) {
+      const style = document.createElement('style')
+      style.id = 'tc-area-header-styles'
+      style.textContent = `
+        .headline__guts ul.stats a[href$="/ascents"],
+        .headline__guts ul.stats a[href*="/ascents/by/"] {
+          position: relative; display: inline-block; box-sizing: border-box;
+          height: 18px; line-height: 16px; padding: 0 8px; margin: 0 2px;
+          font-weight: 700; vertical-align: middle; border-radius: 10px;
+          background: rgba(127, 127, 127, 0.15);
+          border: 1px solid rgba(127, 127, 127, 0.35);
+          touch-action: manipulation;
+        }
+        .headline__guts ul.stats a[href$="/ascents"]::after,
+        .headline__guts ul.stats a[href*="/ascents/by/"]::after {
+          content: ''; position: absolute; top: -9px; bottom: -9px; left: -6px; right: -6px;
+        }
+        .headline__guts ul.stats li:not(.tc-route-nav-li) {
+          display: inline-flex !important; align-items: center; vertical-align: middle;
+          margin-top: 0 !important; margin-bottom: 0 !important;
+        }
+        .headline__guts ul.stats li > strong {
+          display: inline-flex; align-items: center; margin-right: 4px;
+        }
+        .headline__guts ul.stats li > strong .tc-stat-ico { vertical-align: middle; margin-right: 4px; }
+        @media (max-width: 767px) {
+          .headline__guts ul.stats li > strong .tc-stat-lbl { display: none; }
+        }
+      `
+      document.head.appendChild(style)
+    }
+
+    // Byline: remove loose text ("Todos Escalada deportiva", "en") and the type link
+    const byline = $('h1 .heading__byline')
+    if (byline) {
+      const info = $('.info', byline)
+      ;[byline, info].forEach(el => {
+        if (!el) return
+        Array.prototype.slice.call(el.childNodes).forEach(n => {
+          if (n.nodeType === 3 && n.textContent.trim()) n.remove()
+        })
+      })
+      $all('a[href*="/areatypes"]', byline).forEach(a => a.remove())
+    }
+
+    const statsUl = $('.headline__guts ul.stats')
+    if (!statsUl) return
+    $all('li', statsUl).forEach(li => {
+      const strong = $('strong', li)
+      if (!strong || strong.dataset.tcIcon) return
+      const label = strong.textContent.trim().toLowerCase()
+      if (label.includes('contexto de grado') || label.includes('grade context')) {
+        li.style.setProperty('display', 'none', 'important')
+      } else if (label === 'ascensiones:' || label === 'ascents:') {
+        strong.dataset.tcIcon = 'ascents'
+        strong.title = strong.textContent.trim().replace(/:$/, '')
+        strong.innerHTML = ASCENT_ICON + '<span class="tc-stat-lbl">' + strong.textContent.trim() + '</span>'
+      }
+    })
+  }
+
   /* ==================== RUN ==================== */
 
   function init () {
@@ -527,6 +602,7 @@
     addNavigationArrows()
     addSunShadeMarker()
     addRouteListIcons()
+    streamlineHeader()
   }
 
   init()
