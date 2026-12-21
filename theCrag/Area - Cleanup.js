@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.6.0
-// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar
+// @version      1.7.0
+// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar, with 24-hour times in the Sun Shade modal
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
@@ -36,6 +36,7 @@
     fixMobileOverflow: true,
     addNavigationArrows: true,
     sunShadeMarker: true,
+    sunShade24h: true,
     routeListIcons: true,
     streamlineHeader: true
   }
@@ -222,6 +223,43 @@
     label.textContent = fmt24(sw.time)
     marker.appendChild(label)
     dayTimes.appendChild(marker)
+  }
+
+  /* ==================== SUN/SHADE MODAL 24H TIMES ==================== */
+
+  // Rewrite the modal's "02:16 PM" times to "14:16". The site re-renders the
+  // slider output, summary and table on every interaction, so keep observing.
+  const TIME_12H_RE = /\b(\d{1,2}):(\d{2})\s*(?:AM|PM)\b/gi
+  let sunShadeTimesWatched = false
+
+  function rewriteTimes (root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let node
+    while ((node = walker.nextNode())) {
+      const next = node.nodeValue.replace(TIME_12H_RE, t => fmt24(parseClock(t)))
+      if (next !== node.nodeValue) node.nodeValue = next
+    }
+  }
+
+  function convertSunShadeTimes () {
+    if (!CONFIG.sunShade24h || sunShadeTimesWatched) return
+    sunShadeTimesWatched = true
+
+    function watchModal () {
+      const modal = $('#sun-shade-chart_modal')
+      if (!modal || modal.dataset.tc24hWatched) return
+      modal.dataset.tc24hWatched = '1'
+      rewriteTimes(modal)
+      new MutationObserver(() => rewriteTimes(modal)).observe(modal, {
+        childList: true,
+        subtree: true,
+        characterData: true
+      })
+    }
+
+    watchModal()
+    // The modal can be injected lazily when it is first opened
+    new MutationObserver(watchModal).observe(document.body, { childList: true, subtree: true })
   }
 
   /* ==================== PREV/NEXT ARROWS ==================== */
@@ -601,6 +639,7 @@
     addHtmlGuideLink()
     addNavigationArrows()
     addSunShadeMarker()
+    convertSunShadeTimes()
     addRouteListIcons()
     streamlineHeader()
   }
