@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        theCrag - Dashboard, Area - Replace ascent icons
 // @namespace   https://github.com/killakalle/userscripts
-// @version     0.3.0
+// @version     0.4.0
 // @description Replace ascent icons because they are hard to distinguish (dashboard, areas, climber profile, ascent lists)
 // @author      killakalle
 // @match       https://www.thecrag.com/
@@ -49,6 +49,9 @@
 
     /* L - Lead: Your theme's primary accent color (Teal) */
     .tag-ld { background-color: #409496; }
+
+    /* B - Boulder: red */
+    .tag-bl { background-color: #d32f2f; }
   `
   document.head.appendChild(style)
 
@@ -63,7 +66,12 @@
       text: 'S',
       className: 'modern-tag tag-sd'
     },
-    { selector: '.gear-style-sport', text: 'L', className: 'modern-tag tag-ld' }
+    { selector: '.gear-style-sport', text: 'L', className: 'modern-tag tag-ld' },
+    {
+      selector: '.gear-style-boulder',
+      text: 'B',
+      className: 'modern-tag tag-bl'
+    }
   ]
 
   function replaceElements () {

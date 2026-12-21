@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.6.0
+// @version       1.7.0
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
@@ -256,8 +256,8 @@
      Nicky y Mirko." -> "Dominik actualizó Alto Mijares." Everything else
      (list adds, "actualizó…") is left alone. */
   const VERBS_BY_LANG = {
-    es: { climb: 'escaló en', edit: 'actualizó', editRe: /^\s*editó(?=\s|$)/ },
-    en: { climb: 'climbed at', edit: 'updated', editRe: /^\s*edited(?=\s|$)/ }
+    es: { climb: 'escaló en', edit: 'actualizó', editRe: /^\s*(editó|actualizó)(?=\s|$)/ },
+    en: { climb: 'climbed at', edit: 'updated', editRe: /^\s*(edited|updated)(?=\s|$)/ }
   }
 
   const shortenAscentHeadlines = () => {
@@ -322,6 +322,15 @@
         last.after(document.createTextNode('. '))
       }
       p.dataset.shortened = 'true'
+
+      // edit events: no detail list, no "discutió" in the tail
+      if (verb === verbs.edit) {
+        const details = box && box.querySelector('.event-details')
+        if (details) details.style.display = 'none'
+        const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+        for (let t = walker.nextNode(); t; t = walker.nextNode())
+          t.textContent = t.textContent.replace(/\b(discutió|discussed)\s*/, '')
+      }
     })
   }
 
