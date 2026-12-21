@@ -2,8 +2,8 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.5.2
-// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
+// @version       1.6.0
+// @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
@@ -24,6 +24,8 @@
     hideFavoriteEvents: true,
     hideListEvents: true,
     cleanTickItems: true,
+    collectWithMentions: true,
+    hideCommentButtons: true,
     shortenAscentHeadlines: true,
     highlightClassicTags: true
   }
@@ -128,6 +130,122 @@
         tagline.style.display = 'block'
       }
     })
+  }
+
+
+  /* ==================== 2a. COLLECT "con X, Y" MENTIONS ==================== */
+  /* Every ticked route repeats "— con Tina, Javi." (or "— with ..." inside
+     the comment). Strip it from each route and list the distinct partners
+     once at the end of the whole log. */
+  const WITH_RE = /^\s*[—–-]\s*(con|with)\s+/i
+
+  // split a "con ..." node list into comma-separated items (links stay links)
+  const parseWithItems = nodes => {
+    const items = []
+    let cur = []
+    const flush = () => {
+      if (cur.some(n => n.textContent.trim())) items.push(cur)
+      cur = []
+    }
+    nodes.forEach(n => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        n.textContent.split(',').forEach((part, i) => {
+          if (i > 0) flush()
+          if (part) cur.push(document.createTextNode(part))
+        })
+      } else cur.push(n.cloneNode(true))
+    })
+    flush()
+    return items
+  }
+
+  const takeWith = span => {
+    // drop the leading "— con " from the first text node
+    const nodes = [...span.childNodes].map(n => n.cloneNode(true))
+    if (nodes[0] && nodes[0].nodeType === Node.TEXT_NODE)
+      nodes[0].textContent = nodes[0].textContent.replace(WITH_RE, '')
+    const last = nodes[nodes.length - 1]
+    if (last && last.nodeType === Node.TEXT_NODE)
+      last.textContent = last.textContent.replace(/[.\s]+$/, '')
+    return parseWithItems(nodes)
+  }
+
+  const collectWithMentions = () => {
+    if (!CONFIG.collectWithMentions) return
+    const word = document.documentElement.lang === 'es' ? 'con' : 'with'
+
+    document.querySelectorAll('.event').forEach(event => {
+      if (event.dataset.withCollected) return
+      const details = event.querySelector('.event-details')
+      if (!details || !event.querySelector('.tick-item')) return
+
+      const found = []
+      // in the tick line: <span class="iblock"> — con <a>..</a>, x.</span>
+      event.querySelectorAll('.tick-item p span.iblock').forEach(span => {
+        if (!WITH_RE.test(span.textContent)) return
+        found.push(...takeWith(span))
+        span.remove()
+      })
+      // in the comment: <p>Text <span> — with <a>..</a>, x</span></p>
+      event.querySelectorAll('.event-inset p > span').forEach(span => {
+        if (!WITH_RE.test(span.textContent)) return
+        found.push(...takeWith(span))
+        const p = span.parentElement
+        span.remove()
+        if (!p.textContent.trim()) {
+          const inset = p.closest('.event-inset')
+          if (inset) inset.remove()
+        } else {
+          // the text before it ended with a dangling "—"-free sentence; trim spaces
+          const t = p.lastChild
+          if (t && t.nodeType === Node.TEXT_NODE)
+            t.textContent = t.textContent.replace(/\s+$/, '')
+        }
+      })
+      event.dataset.withCollected = 'true'
+      if (!found.length) return
+
+      const seen = new Set()
+      const unique = found.filter(nodes => {
+        const key = nodes.map(n => n.textContent).join('').trim().toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+
+      const inset = document.createElement('div')
+      inset.className = 'event-inset'
+      const p = document.createElement('p')
+      p.append(word + ' ')
+      unique.forEach((nodes, i) => {
+        if (i > 0) p.append(', ')
+        nodes.forEach((n, j) => {
+          if (n.nodeType === Node.TEXT_NODE)
+            n.textContent = j === 0 ? n.textContent.trimStart() : n.textContent
+          p.append(n)
+        })
+      })
+      p.append('.')
+      inset.append(p)
+      details.append(inset)
+    })
+  }
+
+  /* ==================== 2c. COMMENT BUTTONS -> MENU ==================== */
+  /* The standalone comment buttons are redundant: every dropdown already has
+     "Comentar esta ascensión" / "Comentar este evento". */
+  const injectCommentButtonCss = () => {
+    if (!CONFIG.hideCommentButtons || document.getElementById('dc-hide-comment-btns'))
+      return
+    const style = document.createElement('style')
+    style.id = 'dc-hide-comment-btns'
+    style.textContent = `
+      .tick-menu .btn-group > a.btn.fn-comment,
+      .event-why .btn-group > a.btn.fn-comment { display: none !important; }
+      .tick-menu .btn-group > a.btn-toggle,
+      .event-why .btn-group > a.btn-toggle { border-radius: 3px !important; }
+    `
+    document.head.appendChild(style)
   }
 
   /* ==================== 2b. SHORT ASCENT HEADLINES ==================== */
@@ -244,6 +362,8 @@
   const runAll = (root = document) => {
     hideElements()
     cleanTickItems()
+    collectWithMentions()
+    injectCommentButtonCss()
     shortenAscentHeadlines()
     highlightTags(root)
   }
@@ -265,6 +385,7 @@
     if (shouldRunCleaners) {
       hideElements()
       cleanTickItems()
+      collectWithMentions()
       shortenAscentHeadlines()
     }
   })
