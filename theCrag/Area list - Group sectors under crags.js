@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Area list - Group sectors under crags
 // @namespace    https://github.com/killakalle/userscripts
-// @version      0.5.1
+// @version      0.5.2
 // @description  In area lists and search results, shows a tile for every sector with routes, grouped under a heading for its parent area. Higher-level areas shrink to a small path in the heading. Tiles show one bar per grade colour, and single boulders are counted in their sector. Area lists can be filtered by climbing style and grade range
 // @author       killakalle
 // @match        https://www.thecrag.com/*/areas*
@@ -31,7 +31,7 @@ const T = ES
       hide: 'Ocultar zonas sin vías',
       styles: { sport: 'Deportiva', trad: 'Clásica', boulder: 'Búlder', aid: 'Artificial', other: 'Otros' },
       style: 'Estilo', grade: 'Grado', reset: 'Quitar filtros', min: 'Grado mínimo', max: 'Grado máximo',
-      inRange: n => `${n} en el rango`,
+      inRange: (n, total) => `${n} de ${total} en el rango`,
       ofTotal: (n, total) => `${n} de ${total} vías en el rango`,
       unknown: 'grados desconocidos',
       noGrades: 'Sin grados',
@@ -51,7 +51,7 @@ const T = ES
       hide: 'Hide areas without routes',
       styles: { sport: 'Sport', trad: 'Trad', boulder: 'Boulder', aid: 'Aid', other: 'Other' },
       style: 'Style', grade: 'Grade', reset: 'Clear filters', min: 'Lowest grade', max: 'Highest grade',
-      inRange: n => `${n} in range`,
+      inRange: (n, total) => `${n} of ${total} in range`,
       ofTotal: (n, total) => `${n} of ${total} routes in range`,
       unknown: 'grades unknown',
       noGrades: 'No grades yet',
@@ -465,7 +465,7 @@ function decorate (n) {
   const hits = active && byGrade() ? inRange(n) : null
   const badges = []
   if (hits !== null) {
-    badges.push([T.inRange(hits), true])
+    badges.push([T.inRange(hits, n.countText), true])
   } else if (active) {
     // Mixed areas: say how much of the chosen style there is
     const text = filter.styles.filter(x => n.styles[x] && n.styles[x] < 99)
@@ -487,6 +487,9 @@ function decorate (n) {
     }
     n.card.querySelector('.node-summary')?.append(box)
   }
+  // The ring counts what the bars count; the badge keeps the full total
+  const total = n.card.querySelector('svg.style-donut text')
+  if (total) total.textContent = hits === null ? n.countText : hits
   drawBars(n, hits !== null)
 }
 
