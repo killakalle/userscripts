@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.12.0
+// @version      1.13.0
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -153,6 +153,21 @@
     statsUl.insertBefore(li, statsUl.firstElementChild)
   }
 
+  /* ==================== TAGS (HEADER ROW) ==================== */
+
+  // Compact tag row under the stats line, so tags are not lost at the end
+  // of the description.
+  function getTagRow () {
+    let row = document.getElementById('tc-route-tags')
+    if (row) return row
+    const statsUl = document.querySelector('.headline__guts ul.stats')
+    if (!statsUl) return null
+    row = document.createElement('div')
+    row.id = 'tc-route-tags'
+    statsUl.insertAdjacentElement('afterend', row)
+    return row
+  }
+
   /* ==================== BETA (Ethics) SECTION ==================== */
 
   function removeBetaSection () {
@@ -185,7 +200,9 @@
       // keep only description
       if (id === 'descripción' || id === 'descripcion') {
         // keep tags set on the route itself, drop those inherited from
-        // the sector/crag (theCrag marks them with a "heredado de ..." title)
+        // the sector/crag (theCrag marks them with a "heredado de ..." title).
+        // Own tags move into a compact row in the header.
+        const row = getTagRow()
         block.querySelectorAll('a[rel="tag"]').forEach(a => {
           if (a.hasAttribute('title')) {
             a.remove()
@@ -199,6 +216,7 @@
             })
             if (label) a.title = label
           }
+          if (row) row.appendChild(a)
         })
 
         // also remove empty wrappers that held the tags
@@ -699,6 +717,28 @@
         bottom: -9px;
         left: -6px;
         right: -6px;
+      }
+
+      /* Header tag row */
+      #tc-route-tags {
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+        margin: 8px 0;
+      }
+      #tc-route-tags:empty { display: none; }
+      #tc-route-tags a { margin: 0 !important; }
+      #tc-route-tags a.icontag {
+        display: inline-flex; padding: 3px; border-radius: 4px;
+        background: #0b3b5c;
+      }
+      /* theCrag's tag icons are dark SVGs: invisible on dark themes */
+      #tc-route-tags a.icontag span {
+        width: 22px !important; height: 22px !important; display: block;
+        filter: invert(1) brightness(1.6);
+      }
+      @media (max-width: 767px) {
+        #tc-route-tags { justify-content: center; }
+        .headline__guts ul.stats { text-align: center; }
+        .headline__guts ul.stats li:not(.tc-route-nav-li) { text-align: left; }
       }
 
       /* Stat icons */
