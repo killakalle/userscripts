@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.8.0
+// @version       1.9.0
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
@@ -25,6 +25,7 @@
     hideListEvents: true,
     cleanTickItems: true,
     sortByLogOrder: true,
+    gradeSuggestionTags: true,
     collectWithMentions: true,
     hideCommentButtons: true,
     shortenAscentHeadlines: true,
@@ -271,6 +272,69 @@
     document.head.appendChild(style)
   }
 
+  /* ==================== 2d. UPGRADE / DOWNGRADE TAGS ==================== */
+  /* "— Grado sugerido 7a+" -> a coloured "▲ 7a+" (harder than the grade
+     shown) or "▼ 6b" (easier) pill, tinted to match Cerulean Tide. */
+  const gradeKey = g => {
+    const m = /^(\d{1,2})([abc])?(\+)?$/i.exec(g.trim())
+    if (!m) return null
+    return +m[1] * 100 + (m[2] ? 'abc'.indexOf(m[2].toLowerCase()) * 10 : 0) + (m[3] ? 5 : 0)
+  }
+
+  const SUGGEST_RE = /^\s*[—–-]\s*(grado sugerido|suggested grade)/i
+
+  const injectGradeTagCss = () => {
+    if (!CONFIG.gradeSuggestionTags || document.getElementById('dc-grade-tags')) return
+    const style = document.createElement('style')
+    style.id = 'dc-grade-tags'
+    style.textContent = `
+      .dc-gradetag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 3px;
+        font-size: 0.8em;
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: 0.02em;
+        color: #00111c;
+        vertical-align: 1px;
+        cursor: help;
+      }
+      .dc-gradetag--up { background: #e8825a; }
+      .dc-gradetag--down { background: #409496; }
+    `
+    document.head.appendChild(style)
+  }
+
+  const tagGradeSuggestions = () => {
+    if (!CONFIG.gradeSuggestionTags) return
+    document.querySelectorAll('.tick-item p').forEach(p => {
+      if (p.dataset.gradeTagged) return
+      const block = [...p.querySelectorAll(':scope > span.iblock')].find(b =>
+        SUGGEST_RE.test(b.textContent)
+      )
+      if (!block) return
+      p.dataset.gradeTagged = 'true'
+      const sugEl = block.querySelector('span[class*="gb"]')
+      const ownEl = p.querySelector(':scope > span[class*="gb"]')
+      if (!sugEl || !ownEl) return
+      const a = gradeKey(ownEl.textContent)
+      const b = gradeKey(sugEl.textContent)
+      if (a === null || b === null || a === b) return
+
+      const up = b > a
+      const tag = document.createElement('span')
+      tag.className = 'dc-gradetag ' + (up ? 'dc-gradetag--up' : 'dc-gradetag--down')
+      tag.textContent = (up ? '▲ ' : '▼ ') + sugEl.textContent.trim()
+      const es = document.documentElement.lang === 'es'
+      tag.title = es
+        ? `Grado sugerido: ${sugEl.textContent.trim()} (${up ? 'más duro' : 'más fácil'})`
+        : `Suggested grade: ${sugEl.textContent.trim()} (${up ? 'harder' : 'easier'})`
+      block.replaceWith(tag)
+    })
+  }
+
   /* ==================== 2b. SHORT ASCENT HEADLINES ==================== */
   /* "Mara encadenó una vía a vista y escaló 2 vías más en Algímia y ha
      mencionado Echedey." -> "Mara escaló en Algímia." The ticked routes
@@ -397,6 +461,8 @@
     sortByLogOrder()
     collectWithMentions()
     injectCommentButtonCss()
+    injectGradeTagCss()
+    tagGradeSuggestions()
     shortenAscentHeadlines()
     highlightTags(root)
   }
@@ -420,6 +486,7 @@
       cleanTickItems()
       sortByLogOrder()
       collectWithMentions()
+      tagGradeSuggestions()
       shortenAscentHeadlines()
     }
   })
