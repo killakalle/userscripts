@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.13.0
+// @version      1.13.1
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -726,14 +726,14 @@
       }
       #tc-route-tags:empty { display: none; }
       #tc-route-tags a { margin: 0 !important; }
+      /* theCrag's tag icons are full-colour rounded squares: show as-is */
       #tc-route-tags a.icontag {
-        display: inline-flex; padding: 3px; border-radius: 4px;
-        background: #0b3b5c;
+        display: inline-flex; line-height: 0; border-radius: 4px;
+        box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.35);
       }
-      /* theCrag's tag icons are dark SVGs: invisible on dark themes */
       #tc-route-tags a.icontag span {
-        width: 22px !important; height: 22px !important; display: block;
-        filter: invert(1) brightness(1.6);
+        width: 24px !important; height: 24px !important; display: block;
+        background-size: contain; border-radius: 4px;
       }
       @media (max-width: 767px) {
         #tc-route-tags { justify-content: center; }
