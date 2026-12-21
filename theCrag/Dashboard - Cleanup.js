@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.9.1
+// @version       1.9.2
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
@@ -112,7 +112,7 @@
     const tickItems = document.querySelectorAll('.tick-item')
 
     tickItems.forEach(item => {
-      item.querySelectorAll('span[class*="sport"]').forEach(tag => {
+      item.querySelectorAll('span[class*="sport"], span.tags.boulder').forEach(tag => {
         tag.style.setProperty('display', 'none', 'important')
       })
 
