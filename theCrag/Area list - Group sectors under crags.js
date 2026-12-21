@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Area list - Group sectors under crags
 // @namespace    https://github.com/killakalle/userscripts
-// @version      0.5.0
+// @version      0.5.1
 // @description  In area lists and search results, shows a tile for every sector with routes, grouped under a heading for its parent area. Higher-level areas shrink to a small path in the heading. Tiles show one bar per grade colour, and single boulders are counted in their sector. Area lists can be filtered by climbing style and grade range
 // @author       killakalle
 // @match        https://www.thecrag.com/*/areas*
@@ -10,6 +10,8 @@
 // @grant        none
 // @license      MIT
 // @run-at       document-idle
+// @downloadURL  https://update.greasyfork.org/scripts/612281/theCrag%20-%20Area%20list%20-%20Group%20sectors%20under%20crags.user.js
+// @updateURL    https://update.greasyfork.org/scripts/612281/theCrag%20-%20Area%20list%20-%20Group%20sectors%20under%20crags.meta.js
 // ==/UserScript==
 
 // Every tile carries its full crumb trail, which is enough to rebuild the hierarchy:
