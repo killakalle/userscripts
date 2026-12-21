@@ -2,7 +2,7 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.7.0
+// @version       1.8.0
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
@@ -24,6 +24,7 @@
     hideFavoriteEvents: true,
     hideListEvents: true,
     cleanTickItems: true,
+    sortByLogOrder: true,
     collectWithMentions: true,
     hideCommentButtons: true,
     shortenAscentHeadlines: true,
@@ -132,6 +133,28 @@
     })
   }
 
+
+  /* ==================== 2-. LOG ORDER ==================== */
+  /* theCrag lists a session's ticks strongest first. Ascent ids grow with
+     creation time, so ascending id = the order they were logged/climbed. */
+  const sortByLogOrder = () => {
+    if (!CONFIG.sortByLogOrder) return
+    document.querySelectorAll('.event-details').forEach(details => {
+      if (details.dataset.logSorted) return
+      const items = [...details.querySelectorAll(':scope > .event-item[data-ascent-id]')]
+      if (items.length < 2) return
+      details.dataset.logSorted = 'true'
+      const sorted = [...items].sort((a, b) => {
+        const x = BigInt(a.dataset.ascentId)
+        const y = BigInt(b.dataset.ascentId)
+        return x < y ? -1 : x > y ? 1 : 0
+      })
+      const anchor = document.createComment('')
+      items[items.length - 1].after(anchor)
+      sorted.forEach(i => anchor.before(i))
+      anchor.remove()
+    })
+  }
 
   /* ==================== 2a. COLLECT "con X, Y" MENTIONS ==================== */
   /* Every ticked route repeats "— con Tina, Javi." (or "— with ..." inside
@@ -371,6 +394,7 @@
   const runAll = (root = document) => {
     hideElements()
     cleanTickItems()
+    sortByLogOrder()
     collectWithMentions()
     injectCommentButtonCss()
     shortenAscentHeadlines()
@@ -394,6 +418,7 @@
     if (shouldRunCleaners) {
       hideElements()
       cleanTickItems()
+      sortByLogOrder()
       collectWithMentions()
       shortenAscentHeadlines()
     }
