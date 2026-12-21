@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.11.2
+// @version      1.12.0
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
@@ -158,7 +158,23 @@
   function removeBetaSection () {
     if (!CONFIG.removeBetaSection) return
 
-    const blocks = document.querySelectorAll('.description.node-beta')
+    const blocks = $all('.description.node-beta')
+
+    // Own tags may sit in a non-description block (e.g. ethics); rescue them
+    // into the description's tag list before that block is removed.
+    const isDesc = b => {
+      const h = b.querySelector('h3 .offset > a[id]')
+      const id = h ? h.id.trim().toLowerCase() : ''
+      return id === 'descripción' || id === 'descripcion'
+    }
+    const descBlock = blocks.find(isDesc)
+    const descTags = descBlock && descBlock.querySelector('a[rel="tag"]')
+    const tagHost = descTags ? descTags.parentElement : null
+    if (tagHost) {
+      blocks.filter(b => !isDesc(b)).forEach(b => {
+        b.querySelectorAll('a[rel="tag"]:not([title])').forEach(a => tagHost.appendChild(a))
+      })
+    }
 
     blocks.forEach(block => {
       const h = block.querySelector('h3 .offset > a[id]')
@@ -168,8 +184,22 @@
 
       // keep only description
       if (id === 'descripción' || id === 'descripcion') {
-        // remove any tags inside description
-        block.querySelectorAll('a[rel="tag"]').forEach(a => a.remove())
+        // keep tags set on the route itself, drop those inherited from
+        // the sector/crag (theCrag marks them with a "heredado de ..." title)
+        block.querySelectorAll('a[rel="tag"]').forEach(a => {
+          if (a.hasAttribute('title')) {
+            a.remove()
+            return
+          }
+          // icon tags: show only the icon, label moves to the hover text
+          if (a.classList.contains('icontag')) {
+            const label = (a.textContent || '').trim()
+            Array.prototype.slice.call(a.childNodes).forEach(n => {
+              if (n.nodeType === Node.TEXT_NODE) n.remove()
+            })
+            if (label) a.title = label
+          }
+        })
 
         // also remove empty wrappers that held the tags
         block.querySelectorAll('div:empty').forEach(d => d.remove())
