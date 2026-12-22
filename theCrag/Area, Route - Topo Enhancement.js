@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.11.2
+// @version      2.11.3
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
+// @match        https://www.thecrag.com/climbing/*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
 // @run-at       document-end
 // @grant        none

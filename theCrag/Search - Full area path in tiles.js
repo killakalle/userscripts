@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         theCrag - Search - Full area path in tiles
 // @namespace    https://github.com/killakalle/userscripts
-// @version      0.1.0
+// @version      0.1.1
 // @description  Makes the breadcrumb in area tiles show the nearest ancestors (e.g. "ES › Comunidad Valenciana › Valencia › Chiva") instead of being clipped after the province
 // @author       killakalle
 // @match        https://www.thecrag.com/search*
+// @match        https://www.thecrag.com/*/search*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
 // @grant        none
 // @license      MIT

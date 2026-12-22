@@ -2,9 +2,10 @@
 // @name          theCrag - Locate - Satellite layer dark mode fix
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       0.1.0
+// @version       0.1.1
 // @description   Companion to the Cerulean Tide dark userstyle: the /locate boundary+POI editor renders its map on a single OpenLayers <canvas>, so the CSS invert filter used to dark-mode the OSM tiles has no way to exclude the Satellite (MapTiler) base layer on its own. This toggles a class on #map reflecting which base layer is active so the userstyle can skip the invert for satellite imagery.
 // @match         https://www.thecrag.com/*/locate*
+// @match         https://www.thecrag.com/locate*
 // @icon          https://www.google.com/s2/favicons?domain=thecrag.com
 // @grant         none
 // @run-at        document-idle

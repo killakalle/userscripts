@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.7.0
+// @version      1.7.1
 // @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar, with 24-hour times in the Sun Shade modal
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -467,7 +467,7 @@
     }
 
     $all('h4, h3').forEach(h => {
-      if (h.textContent.trim().toLowerCase() === 'compartir contenido') {
+      if (['compartir contenido', 'share content'].includes(h.textContent.trim().toLowerCase())) {
         h.remove()
       }
     })

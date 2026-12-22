@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Area list - Group sectors under crags
 // @namespace    https://github.com/killakalle/userscripts
-// @version      0.5.2
+// @version      0.5.3
 // @description  In area lists and search results, shows a tile for every sector with routes, grouped under a heading for its parent area. Higher-level areas shrink to a small path in the heading. Tiles show one bar per grade colour, and single boulders are counted in their sector. Area lists can be filtered by climbing style and grade range
 // @author       killakalle
 // @match        https://www.thecrag.com/*/areas*
@@ -20,7 +20,7 @@
 // - anything further up                   -> small path inside the heading
 // - area without any routes               -> hidden (can be shown again)
 
-const ES = /^\/es\//.test(location.pathname)
+const ES = document.documentElement.lang.startsWith('es') // page language, not URL
 const T = ES
   ? {
       routes: n => `${n} ${n === '1' ? 'vía' : 'vías'}`,
