@@ -2,10 +2,12 @@
 // @name         theCrag - List - Sort by area and grade
 // @namespace    https://github.com/killakalle/userscripts
 // @author       killakalle
-// @version      0.1.0
+// @version      0.1.1
 // @description  Adds a "Ordenar por zona y grado" button to your own route lists. It sorts all routes by area path (crag, sector, A-Z) and then by grade (hard to easy, slash grades like 7a+/b sit between their neighbours) and saves the new order to theCrag in one go.
 // @match        *://www.thecrag.com/*/lista/*
 // @match        *://www.thecrag.com/*/list/*
+// @match        *://www.thecrag.com/lista/*
+// @match        *://www.thecrag.com/list/*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
 // @grant        none
 // @license      MIT

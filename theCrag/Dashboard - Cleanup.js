@@ -2,13 +2,16 @@
 // @name          theCrag - Dashboard - Cleanup
 // @author        killakalle
 // @namespace     https://github.com/killakalle/userscripts
-// @version       1.9.2
+// @version       1.9.3
 // @description   Removes unnecessary stuff from the dashboard, hides "favorite" and list events, cleans up tick items, collects "con X, Y" mentions at the end of each log, moves the comment buttons into their menus, shortens ascent and edit headlines ("Name escaló en Crag", "Name actualizó Crag"), and highlights classic routes.
 // @match         https://www.thecrag.com/
 // @match         https://www.thecrag.com/dashboard
 // @match         https://www.thecrag.com/es/escalar/*
 // @match         https://www.thecrag.com/climbing/*
+// @match         https://www.thecrag.com/en/climbing/*
 // @exclude       https://www.thecrag.com/es/escalar/*route*
+// @exclude       https://www.thecrag.com/climbing/*route*
+// @exclude       https://www.thecrag.com/en/climbing/*route*
 // @license       MIT
 // @icon          https://www.google.com/s2/favicons?domain=thecrag.com
 // @downloadURL   https://update.greasyfork.org/scripts/569070/theCrag%20-%20Dashboard%20Cleanup.user.js

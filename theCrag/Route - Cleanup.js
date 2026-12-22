@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         theCrag – Route - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.13.1
+// @version      1.14.0
 // @description  Hide unneeded sections on route detail pages
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*/route/*
 // @match        https://www.thecrag.com/en/climbing/*/route/*
+// @match        https://www.thecrag.com/climbing/*/route/*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
 // @run-at       document-end
 // @grant        none
@@ -22,9 +23,10 @@
   const CONFIG = {
     addRouteNavigationArrows: true,
     removeBetaSection: true,
+    hideBoltingTags: true,
     hideEmptyRouteHistory: true,
     removeWarningsSection: true,
-    hideLocation: true,
+    hideLocation: true, // multipitch routes keep it
     handleGradesAndMoveGraidToHeader: true,
     removeShareSection: true,
     moveRightColumnToAside: true,
@@ -180,7 +182,7 @@
     const isDesc = b => {
       const h = b.querySelector('h3 .offset > a[id]')
       const id = h ? h.id.trim().toLowerCase() : ''
-      return id === 'descripción' || id === 'descripcion'
+      return ['descripción', 'descripcion', 'description'].includes(id)
     }
     const descBlock = blocks.find(isDesc)
     const descTags = descBlock && descBlock.querySelector('a[rel="tag"]')
@@ -195,10 +197,8 @@
       const h = block.querySelector('h3 .offset > a[id]')
       if (!h) return
 
-      const id = h.id.trim().toLowerCase()
-
       // keep only description
-      if (id === 'descripción' || id === 'descripcion') {
+      if (isDesc(block)) {
         // keep tags set on the route itself, drop those inherited from
         // the sector/crag (theCrag marks them with a "heredado de ..." title).
         // Own tags move into a compact row in the header.
@@ -226,6 +226,23 @@
 
       // remove ethics, tags section, or any other node-beta blocks
       block.remove()
+    })
+  }
+
+  /* ==================== BOLTING TAGS ==================== */
+
+  // Hashtags typed into descriptions, e.g. #double_anchors #bolt_diameter_12mm
+  function hideBoltingTags () {
+    if (!CONFIG.hideBoltingTags) return
+
+    $all('a.tags').forEach(a => {
+      if (!/^#(double_anchors|bolt_\w+)$/i.test(a.textContent.trim())) return
+      const parent = a.parentElement
+      a.remove()
+      // drop the paragraph if it held nothing but these tags
+      if (parent.tagName === 'P' && !parent.textContent.trim() && !parent.children.length) {
+        parent.remove()
+      }
     })
   }
 
@@ -278,8 +295,16 @@
 
   /* ==================== UBICACIÓN SECTION ==================== */
 
+  // The stats line has "Largos: 7" / "Pitches: 7" on multipitch routes
+  function isMultipitch () {
+    return $all('.headline__guts ul.stats li > strong').some(strong => {
+      if (!/^(largos|pitches):$/i.test(strong.textContent.trim())) return false
+      return parseInt(strong.parentElement.textContent.replace(/\D/g, ''), 10) > 1
+    })
+  }
+
   function hideLocationSection () {
-    if (!CONFIG.hideLocation) return
+    if (!CONFIG.hideLocation || isMultipitch()) return
 
     const anchor = $('#location')
     if (!anchor) return
@@ -557,7 +582,7 @@
 
     $all('.span4 p').forEach(p => {
       const t = p.textContent.trim()
-      if (/calidad general/i.test(t) || /basado en valoraciones/i.test(t)) {
+      if (/calidad general|basado en (\d+ )?valoraciones|overall quality|based on (\d+ )?ratings/i.test(t)) {
         p.remove()
       }
     })
@@ -810,6 +835,7 @@
     addStatIcons()
     unlinkStyleBand()
     removeBetaSection()
+    hideBoltingTags()
     hideEmptyRouteHistory()
     removeWarningsSection()
     hideLocationSection()
