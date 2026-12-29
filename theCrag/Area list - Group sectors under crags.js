@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         theCrag - Area list - Group sectors under crags
 // @namespace    https://github.com/killakalle/userscripts
-// @version      0.5.3
-// @description  In area lists and search results, shows a tile for every sector with routes, grouped under a heading for its parent area. Higher-level areas shrink to a small path in the heading. Tiles show one bar per grade colour, and single boulders are counted in their sector. Area lists can be filtered by climbing style and grade range
+// @version      0.7.0
+// @description  In area lists and search results, shows a tile for every sector with routes, grouped under a heading for its parent area. Higher-level areas shrink to a small path in the heading. Tiles show one bar per grade colour, and single boulders are counted in their sector. Area lists can be filtered by orientation, kid suitability, approach time, climbing style and grade range
 // @author       killakalle
 // @match        https://www.thecrag.com/*/areas*
 // @match        https://www.thecrag.com/*search*
@@ -29,6 +29,12 @@ const T = ES
       other: 'Otras zonas',
       show: n => `Mostrar ${n} ${n === 1 ? 'zona sin vías' : 'zonas sin vías'}`,
       hide: 'Ocultar zonas sin vías',
+      orientation: 'Orient.', compass: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+      kids: 'Niños', kidsAll: 'Todas', kidsYes: 'Apto', kidsNotNo: 'Ocultar «No apto»', kidsBadge: 'Apto niños',
+      tagsTooBig: 'Región demasiado grande: la orientación y el filtro de niños NO se aplican. Abre una región más pequeña.',
+      approach: 'Acceso', approachMin: 'Acceso más corto', approachMax: 'Acceso más largo',
+      approachUnknown: 'Incluir zonas sin tiempo de acceso', noApproach: 'Acceso sin datos',
+      preparing: 'Cargando zonas…', tagsFailed: 'La carga ha fallado. Pulsa un botón de orientación o niños para reintentar.',
       styles: { sport: 'Deportiva', trad: 'Clásica', boulder: 'Búlder', aid: 'Artificial', other: 'Otros' },
       style: 'Estilo', grade: 'Grado', reset: 'Quitar filtros', min: 'Grado mínimo', max: 'Grado máximo',
       inRange: (n, total) => `${n} de ${total} en el rango`,
@@ -49,6 +55,12 @@ const T = ES
       other: 'Other areas',
       show: n => `Show ${n} ${n === 1 ? 'area' : 'areas'} without routes`,
       hide: 'Hide areas without routes',
+      orientation: 'Aspect', compass: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+      kids: 'Kids', kidsAll: 'All', kidsYes: 'Suitable', kidsNotNo: 'Hide unsuitable', kidsBadge: 'Kid-friendly',
+      tagsTooBig: 'This region is too large: the aspect and kids filters are NOT applied. Open a smaller region.',
+      approach: 'Approach', approachMin: 'Shortest approach', approachMax: 'Longest approach',
+      approachUnknown: 'Include areas without approach time', noApproach: 'Approach unknown',
+      preparing: 'Loading areas…', tagsFailed: 'Loading failed. Press an aspect or kids button to try again.',
       styles: { sport: 'Sport', trad: 'Trad', boulder: 'Boulder', aid: 'Aid', other: 'Other' },
       style: 'Style', grade: 'Grade', reset: 'Clear filters', min: 'Lowest grade', max: 'Highest grade',
       inRange: (n, total) => `${n} of ${total} in range`,
@@ -102,6 +114,10 @@ style.textContent = `
     text-align: left; font-size: 13px; }
   .tcg-filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .tcg-filter__label { font-weight: 700; min-width: 48px; }
+  .tcg-filter__row--tags { margin-bottom: 8px; }
+  .tcg-filter__row--tags .tcg-chip { padding: 7px 10px; }
+  .tcg-filter__row--compass { flex-wrap: nowrap; gap: 4px; }
+  .tcg-filter__row--compass .tcg-chip { flex: 1; min-width: 0; max-width: 44px; padding: 7px 0; }
   .tcg-chip { padding: 5px 12px; border: 1px solid rgba(127,127,127,.6); border-radius: 14px; background: none;
     color: inherit; font-size: 13px; line-height: 1.2; cursor: pointer; }
   .tcg-chip[aria-pressed=true] { background: #0077b3; border-color: #0077b3; color: #fff; }
@@ -130,6 +146,15 @@ style.textContent = `
   .tcg-filter__status button { padding: 0; border: 0; background: none; color: inherit; font-size: 12px;
     text-decoration: underline; cursor: pointer; }
   .tcg-paged-out { display: none !important; }
+  .card-list.tcg-pending > * { display: none !important; }
+  .card-list.tcg-pending.tcg-busy::before { content: ''; display: block; width: 44px; height: 44px; margin: 40px auto; }
+  .tcg-filter__status.tcg-busy [role=status]::before { content: ''; display: inline-block; width: 12px; height: 12px;
+    margin-right: 7px; vertical-align: -2px; }
+  .card-list.tcg-pending.tcg-busy::before, .tcg-filter__status.tcg-busy [role=status]::before {
+    box-sizing: border-box; border: 2px solid rgba(127,127,127,.35); border-top-color: #0077b3; border-radius: 50%;
+    animation: tcg-spin .8s linear infinite; }
+  .card-list.tcg-pending.tcg-busy::before { border-width: 5px; }
+  @keyframes tcg-spin { to { transform: rotate(360deg); } }
   .tcg-empties { display: block; margin: 4px auto 12px; padding: 6px 10px; border: 0; background: none;
     color: inherit; opacity: .7; font-size: 12px; cursor: pointer; text-decoration: underline; }
   .tcg-empties:hover { opacity: 1; }
@@ -210,16 +235,66 @@ function gradesOf (card) {
 
 let panel = null // filter controls; only area lists have them
 const STORE = 'tcg-area-filter'
-const filter = { styles: [], min: 0, max: LAST, boulders: false }
+// theCrag's "approach time" tags, shortest first
+const APPROACH = ['198053221', '198053227', '198053233', '198053239', '198053245', '198053251', '198053257',
+  '198053263', '198053269']
+const APPROACH_LABELS = ['<5', '5-10', '10-20', '20-30', '30-45', '45-60', '1-2h', '2-3h', '3h+']
+const LONGEST = APPROACH.length - 1
+const approachText = i => APPROACH_LABELS[i] + (i < 6 ? ' min' : '')
+
+const filter = { styles: [], min: 0, max: LAST, boulders: false, aspects: [], kids: 'all',
+  approachMin: 0, approachMax: LONGEST, approachUnknown: true }
+
+// theCrag's structured tags: orientations in compass order, then "Family"
+const ASPECTS = ['198052837', '198052843', '198052849', '198052855', '198052861', '198052867', '198052873', '198052879']
+const KIDS_YES = '198053143'
+const KIDS_NO = '3623310111'
+const KIDS_MODES = ['all', 'yes', 'notNo']
+const MANAGED = [...ASPECTS, KIDS_YES, KIDS_NO, ...APPROACH]
 try {
   const saved = JSON.parse(sessionStorage.getItem(STORE)) || {}
   if (Array.isArray(saved.styles)) filter.styles = saved.styles.filter(x => STYLES.includes(x))
   filter.boulders = saved.boulders === true
   if (saved.min >= 0 && saved.min <= saved.max && saved.max <= LAST) Object.assign(filter, { min: saved.min, max: saved.max })
+  if (Array.isArray(saved.aspects)) filter.aspects = saved.aspects.filter(x => ASPECTS.includes(x))
+  if (KIDS_MODES.includes(saved.kids)) filter.kids = saved.kids
+  filter.approachUnknown = saved.approachUnknown !== false
+  if (saved.approachMin >= 0 && saved.approachMin <= saved.approachMax && saved.approachMax <= LONGEST) {
+    Object.assign(filter, { approachMin: saved.approachMin, approachMax: saved.approachMax })
+  }
 } catch {}
 
+// theCrag combines all tags with OR, so ours are taken out of its filter and applied here:
+// orientations with OR, kid suitability with AND on top
+const regionPath = location.pathname.match(/^.*?\/areas(?=\/|$)/)?.[0] || ''
+const TAG_SEGMENT = /\/with-structured-tag\/([^/]+)/g
+const urlTags = [...location.pathname.matchAll(TAG_SEGMENT)].at(-1)?.[1].split('+').filter(x => MANAGED.includes(x)) || []
+if (urlTags.length) { // the address wins over what was chosen last
+  filter.aspects = ASPECTS.filter(x => urlTags.includes(x))
+  filter.kids = urlTags.includes(KIDS_YES) ? 'yes' : urlTags.includes(KIDS_NO) ? 'all' : filter.kids
+  const times = APPROACH.flatMap((tag, i) => urlTags.includes(tag) ? [i] : [])
+  if (times.length) Object.assign(filter, { approachMin: times[0], approachMax: times.at(-1) })
+}
+// theCrag's list without our tags; other filters of theCrag stay
+const otherFilters = location.pathname.slice(regionPath.length).replace(TAG_SEGMENT, (match, list) => {
+  const keep = list.split('+').filter(x => !MANAGED.includes(x))
+  return keep.length ? `/with-structured-tag/${keep.join('+')}` : ''
+}).replace(/\/+$/, '')
+
+const byApproach = () => filter.approachMin > 0 || filter.approachMax < LONGEST || !filter.approachUnknown
+const byTags = () => filter.aspects.length > 0 || filter.kids !== 'all' || byApproach()
+// The tags needed to apply what is chosen
+const neededTags = () => [
+  ...(filter.aspects.length ? ASPECTS : []),
+  ...(filter.kids !== 'all' ? [KIDS_YES, KIDS_NO] : []),
+  ...(byApproach() ? APPROACH : [])
+]
+// Our own list replaces theCrag's when a tag is chosen, or theCrag's was filtered by one
+const ownList = () => panel !== null && (byTags() || urlTags.length > 0)
+const tags = { nodes: null, sets: new Map(), loading: false, tooBig: false }
+
 const byGrade = () => filter.min > 0 || filter.max < LAST
-const isFiltering = () => panel !== null && (byGrade() || filter.styles.length > 0)
+const isFiltering = () => panel !== null && (byGrade() || filter.styles.length > 0 || ownList())
 
 // Number of routes in the grade range, or null when the tile cannot tell
 function inRange (n) {
@@ -230,7 +305,51 @@ function inRange (n) {
   return n.count === null ? hits : Math.min(hits, n.count) // the chart can add up to more than the route count
 }
 
+// Tags are not passed down by theCrag's search, so a sector takes them from the nearest
+// area above it that has one
+function levels (n) {
+  return n.path.map((_, i) => ({ key: keyOf(n.path.slice(0, n.path.length - i)), id: i ? null : n.id }))
+}
+const tagged = (tag, level) => {
+  const set = tags.sets.get(tag)
+  return Boolean(set && (level.id ? set.ids.has(level.id) : set.keys.has(level.key)))
+}
+function aspectMatches (n) {
+  for (const level of levels(n)) {
+    const own = ASPECTS.filter(tag => tagged(tag, level))
+    if (own.length) return own.some(tag => filter.aspects.includes(tag))
+  }
+  return false
+}
+function kidsOf (n) {
+  for (const level of levels(n)) {
+    if (tagged(KIDS_NO, level)) return 'no'
+    if (tagged(KIDS_YES, level)) return 'yes'
+  }
+  return null
+}
+// With several times on one area, the longest counts
+function approachOf (n) {
+  for (const level of levels(n)) {
+    const own = APPROACH.flatMap((tag, i) => tagged(tag, level) ? [i] : [])
+    if (own.length) return own.at(-1)
+  }
+  return null
+}
+function approachMatches (n) {
+  const time = approachOf(n)
+  return time === null ? filter.approachUnknown : time >= filter.approachMin && time <= filter.approachMax
+}
+function tagsMatch (n) {
+  if (!tagsReady() || !byTags()) return true
+  if (filter.aspects.length && !aspectMatches(n)) return false
+  if (byApproach() && !approachMatches(n)) return false
+  if (filter.kids === 'yes') return kidsOf(n) === 'yes'
+  return filter.kids !== 'notNo' || kidsOf(n) !== 'no'
+}
+
 function matches (n) {
+  if (!tagsMatch(n)) return false
   if (filter.styles.length && !filter.styles.some(x => n.styles[x])) return false
   return !byGrade() || inRange(n) !== 0
 }
@@ -321,7 +440,7 @@ let boulderIds = null
 
 // Take single boulders out of the tree, so that the area around them becomes the sector.
 // Returns the ids that were folded.
-function foldBoulders (nodes, context) {
+function foldBoulders (nodes, context, unfiltered) {
   nodes.forEach(n => { n.folded = 0 })
   const folded = new Set()
   if (!boulderIds || filter.boulders || wantsBoulders) return folded
@@ -332,7 +451,7 @@ function foldBoulders (nodes, context) {
     // On a boulder field's own list the boulders are what there is to see
     if (context && n.parentPath.at(-1) === context) continue
     // Search hits must not vanish without the sector that stands in for them
-    if (!isUnfiltered && !byKey.has(n.parentKey)) continue
+    if (!unfiltered && !byKey.has(n.parentKey)) continue
     if (nodes.some(m => !m.isTop && isUnder(m.key, n.key) && !isBoulder(m))) continue
     folded.add(n)
   }
@@ -473,6 +592,11 @@ function decorate (n) {
     if (byGrade()) text.push(T.unknown)
     if (text.length) badges.push([text.join(' · '), !byGrade()])
   }
+  if (tagsReady() && ownList() && filter.kids !== 'all' && kidsOf(n) === 'yes') badges.push([T.kidsBadge, false])
+  if (tagsReady() && byApproach()) {
+    const time = approachOf(n)
+    badges.push([time === null ? T.noApproach : approachText(time), false])
+  }
   if (n.own) badges.push([T.own(n.own), false])
 
   n.card.querySelector('.tcg-badges')?.remove()
@@ -501,6 +625,7 @@ function stateOf (list) {
   const state = states.get(list)
   const known = new Set(state.page)
   if (state.all) state.all.forEach(n => known.add(n))
+  if (tags.nodes) tags.nodes.forEach(n => known.add(n))
   state.page.push(...readNodes(list).filter(n => !known.has(n)))
   return state
 }
@@ -508,8 +633,10 @@ function stateOf (list) {
 function build (list) {
   const state = stateOf(list)
   const active = isFiltering()
+  const own = list === mainList && ownList() && tagsReady() ? tags.nodes : null
   const whole = active && state.all
-  let nodes = whole || state.page
+  const unfiltered = own ? !otherFilters : isUnfiltered
+  let nodes = own || whole || state.page
   if (nodes.length < 2 && !active) {
     list.querySelectorAll(':scope > .tcg-group, :scope > .tcg-empties').forEach(el => el.remove())
     nodes.forEach(n => { n.own = 0; decorate(n); list.append(n.card) })
@@ -517,13 +644,13 @@ function build (list) {
   }
 
   const depthFirst = isDepthFirst(nodes)
-  let all = state.all || (depthFirst ? [...state.prev, ...nodes, ...state.next] : nodes)
+  let all = own || state.all || (depthFirst ? [...state.prev, ...nodes, ...state.next] : nodes)
   const context = pageArea(nodes)
-  const folded = foldBoulders(all, context)
+  const folded = foldBoulders(all, context, unfiltered)
   all = all.filter(n => !folded.has(n))
   const foldedHere = nodes.filter(n => folded.has(n)).length
   nodes = nodes.filter(n => !folded.has(n))
-  classify(all, depthFirst, isUnfiltered && Boolean(state.all))
+  classify(all, depthFirst, unfiltered && Boolean(own || state.all))
   const byKey = new Map(all.map(n => [n.key, n]))
 
   const groups = new Map()
@@ -597,7 +724,7 @@ const MAX_PAGES = 40
 const PARALLEL = 3
 
 async function fetchPage (href) {
-  const res = await fetch(href)
+  const res = await fetch(href, { signal: AbortSignal.timeout(30000) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return new DOMParser().parseFromString(await res.text(), 'text/html')
 }
@@ -652,6 +779,70 @@ async function loadAll (list, onProgress) {
   return failed
 }
 
+// All pages of several lists, in theCrag's index order; null when one is too long.
+// The first pages come first, so that the page total is right from the start.
+const MAX_OWN_PAGES = 100
+async function fetchLists (urls, onProgress) {
+  const lists = []
+  let done = 0
+  let total = urls.length
+  await inParallel(urls.map((url, i) => [url, i]), async ([url, i]) => {
+    const first = await fetchPage(url)
+    lists[i] = { url, last: pagination(first).last, pages: [readNodes(first)] }
+    onProgress(++done, null)
+  })
+  if (lists.some(l => l.last > MAX_OWN_PAGES)) return null
+  total = lists.reduce((sum, l) => sum + l.last, 0)
+  const rest = lists.flatMap(l => Array.from({ length: l.last - 1 }, (_, i) => [l, i + 2]))
+  onProgress(done, total)
+  await inParallel(rest, async ([l, n]) => {
+    l.pages[n - 1] = await fetchNodes(`${l.url}?page=${n}`)
+    onProgress(++done, total)
+  })
+  return lists.map(({ pages }) => {
+    const seen = new Set()
+    return pages.flat().filter(n => !seen.has(n.id) && seen.add(n.id))
+  })
+}
+
+// Fetches what the chosen tags need and is not there yet
+async function loadTags () {
+  if (tags.loading || tags.tooBig || !ownList()) return
+  const wanted = neededTags().filter(tag => !tags.sets.has(tag))
+  if (tags.nodes && !wanted.length) return
+
+  tags.loading = true
+  failed = false
+  progress = null
+  refresh()
+  const onProgress = (done, total) => {
+    progress = total ? [done, total] : null
+    panel.status.textContent = total ? T.loading(done, total) : T.preparing
+  }
+  try {
+    const urls = [
+      ...(tags.nodes ? [] : [regionPath + otherFilters]),
+      ...wanted.map(tag => `${regionPath}/with-structured-tag/${tag}`)
+    ]
+    const result = await fetchLists(urls, onProgress)
+    if (!result) tags.tooBig = true
+    else {
+      if (!tags.nodes) tags.nodes = result.shift()
+      wanted.forEach((tag, i) => tags.sets.set(tag,
+        { ids: new Set(result[i].map(n => n.id)), keys: new Set(result[i].map(n => n.key)) }))
+    }
+  } catch {
+    failed = true // the next click tries again
+  }
+  tags.loading = false
+  if (tags.tooBig) tags.nodes = null
+  refresh()
+  if (!failed) loadTags() // the choice may have changed meanwhile
+}
+
+// Only complete data may be filtered: a missing "not suitable" list would let areas through
+const tagsReady = () => Boolean(tags.nodes) && neededTags().every(tag => tags.sets.has(tag))
+
 // The boulders of a region rarely change, so remember them for a week
 const BOULDER_STORE = 'tcg-boulder-ids'
 const WEEK = 7 * 24 * 3600 * 1000
@@ -682,7 +873,7 @@ function requestBoulders () {
   if (boulderRequest || !isAreaList || !mainList || wantsBoulders) return
   const state = stateOf(mainList)
   // Lists without bouldering do not need the lookup
-  if (![...state.page, ...(state.all || [])].some(n => n.styles.boulder > 50)) return
+  if (![...state.page, ...(state.all || []), ...(tags.nodes || [])].some(n => n.styles.boulder > 50)) return
   boulderRequest = loadBoulders().then(ids => { boulderIds = ids; refresh() }, () => {})
 }
 
@@ -700,23 +891,33 @@ function refresh () {
   if (!panel) return
   const active = isFiltering()
   const { all } = stateOf(mainList)
-  const complete = Boolean(all) || pagination().last === 1
+  const own = ownList()
+  const complete = own || Boolean(all) || pagination().last === 1
   const tooBig = !all && pagination().last > MAX_PAGES
   panel.reset.hidden = !active
   panel.boulders.hidden = !boulderIds?.size
   panel.status.textContent = !active
     ? ''
-    : progress && !all
-      ? T.loading(...progress)
-      : [T.found(counts[lists().indexOf(mainList)] || 0), !complete && tooBig && T.tooBig, failed && T.failed]
+    : own && !tagsReady()
+      ? tags.tooBig ? T.tagsTooBig : failed ? T.tagsFailed : progress ? T.loading(...progress) : T.preparing
+      : progress && !own && !all
+        ? T.loading(...progress)
+        : [T.found(counts[lists().indexOf(mainList)] || 0), !complete && tooBig && T.tooBig, failed && T.failed]
           .filter(Boolean).join(' · ')
+  // theCrag's own, unfiltered results would pass for ours, so they stay hidden until ours are complete
+  const pending = own && !tagsReady() && !tags.tooBig
+  const busy = pending ? !failed : active && !own && !all && Boolean(progress) && !tooBig
+  mainList.classList.toggle('tcg-pending', pending)
+  mainList.classList.toggle('tcg-busy', busy)
+  panel.status.parentElement.classList.toggle('tcg-busy', busy)
   // All pages are shown as one while filtering
-  document.querySelectorAll('.page-chooser').forEach(el => el.classList.toggle('tcg-paged-out', active && Boolean(all)))
+  document.querySelectorAll('.page-chooser').forEach(el => el.classList.toggle('tcg-paged-out', active && (own ? !tags.tooBig : Boolean(all))))
 }
 
 function applyFilter () {
   try { sessionStorage.setItem(STORE, JSON.stringify(filter)) } catch {}
   refresh()
+  if (ownList()) return loadTags()
   const { last } = pagination()
   if (!isFiltering() || loading || last === 1 || last > MAX_PAGES) return
   loading = loadAll(mainList, (n, total) => {
@@ -738,6 +939,27 @@ function addPanel () {
     return el
   }
   const root = make('div', 'tcg-filter')
+  const chipRow = (label, choices, onClick) => {
+    const el = make('div', 'tcg-filter__row tcg-filter__row--tags', root)
+    make('span', 'tcg-filter__label', el, label)
+    return choices.map(([value, text]) => {
+      const chip = make('button', 'tcg-chip', el, text)
+      chip.type = 'button'
+      chip.addEventListener('click', () => {
+        onClick(value)
+        sync()
+        applyFilter()
+      })
+      return chip
+    })
+  }
+  const aspectChips = chipRow(T.orientation, ASPECTS.map((tag, i) => [tag, T.compass[i]]), tag => {
+    filter.aspects = filter.aspects.includes(tag) ? filter.aspects.filter(x => x !== tag) : [...filter.aspects, tag]
+  })
+  const kidsChips = chipRow(T.kids, KIDS_MODES.map((mode, i) => [mode, [T.kidsAll, T.kidsYes, T.kidsNotNo][i]]), mode => {
+    filter.kids = mode
+  })
+  aspectChips[0].parentElement.classList.add('tcg-filter__row--compass')
   const row = make('div', 'tcg-filter__row', root)
   make('span', 'tcg-filter__label', row, T.style)
   const chips = STYLES.map(style => {
@@ -761,49 +983,72 @@ function addPanel () {
     applyFilter()
   })
 
-  const gradeRow = make('div', 'tcg-filter__row', root)
-  gradeRow.style.marginTop = '10px'
-  make('span', 'tcg-filter__label', gradeRow, T.grade)
-  const slider = make('div', 'tcg-slider', root)
-  make('div', 'tcg-slider__track', slider)
-  const fill = make('div', 'tcg-slider__fill', slider)
-  const pos = i => `${i / LAST * 100}%`
-  for (const label of ['≤3', '5a', '6a', '7a', '8a', '9a']) {
-    make('span', 'tcg-slider__tick', slider, label).style.left = pos(LADDER.indexOf(label))
-  }
-  const [low, high] = ['min', 'max'].map(end => {
-    const bubble = make('span', 'tcg-slider__bubble', slider)
-    const input = make('input', '', slider)
-    input.type = 'range'
-    input.min = 0
-    input.max = LAST
-    input.step = 1
-    input.setAttribute('aria-label', T[end])
-    input.addEventListener('input', () => {
-      filter[end] = end === 'min' ? Math.min(+input.value, filter.max) : Math.max(+input.value, filter.min)
-      sync()
+  // A range slider over the positions of `labels`, stored in filter[minKey] and filter[maxKey]
+  const rangeSlider = ({ label, labels, ticks, text, minKey, maxKey, names }) => {
+    const head = make('div', 'tcg-filter__row', root)
+    head.style.marginTop = '10px'
+    make('span', 'tcg-filter__label', head, label)
+    const slider = make('div', 'tcg-slider', root)
+    make('div', 'tcg-slider__track', slider)
+    const fill = make('div', 'tcg-slider__fill', slider)
+    const top = labels.length - 1
+    const pos = i => `${i / top * 100}%`
+    for (const tick of ticks) make('span', 'tcg-slider__tick', slider, tick).style.left = pos(labels.indexOf(tick))
+    const [low, high] = [minKey, maxKey].map((key, end) => {
+      const bubble = make('span', 'tcg-slider__bubble', slider)
+      const input = make('input', '', slider)
+      input.type = 'range'
+      input.min = 0
+      input.max = top
+      input.step = 1
+      input.setAttribute('aria-label', names[end])
+      input.addEventListener('input', () => {
+        filter[key] = end ? Math.max(+input.value, filter[minKey]) : Math.min(+input.value, filter[maxKey])
+        sync()
+      })
+      input.addEventListener('change', applyFilter)
+      return { key, input, bubble }
     })
-    input.addEventListener('change', applyFilter)
-    return { input, bubble }
+    const update = () => {
+      for (const { key, input, bubble } of [low, high]) {
+        input.value = filter[key]
+        input.setAttribute('aria-valuetext', text(filter[key]))
+        bubble.textContent = text(filter[key])
+        bubble.style.left = pos(filter[key])
+      }
+      // Close together: let the bubbles lean outwards instead of covering each other
+      const close = filter[maxKey] - filter[minKey] < top / 6
+      low.bubble.style.transform = close ? 'translateX(-90%)' : ''
+      high.bubble.style.transform = close ? 'translateX(-10%)' : ''
+      // Both handles at the top end: keep the lower one reachable
+      low.input.style.zIndex = filter[minKey] > top / 2 ? 2 : 1
+      high.input.style.zIndex = filter[minKey] > top / 2 ? 1 : 2
+      fill.style.left = pos(filter[minKey])
+      fill.style.right = `${100 - filter[maxKey] / top * 100}%`
+    }
+    return { head, update }
+  }
+  const approach = rangeSlider({ label: T.approach, labels: APPROACH_LABELS, ticks: APPROACH_LABELS, text: approachText,
+    minKey: 'approachMin', maxKey: 'approachMax', names: [T.approachMin, T.approachMax] })
+  const unknown = make('label', 'tcg-filter__check', approach.head)
+  const unknownCheck = make('input', '', unknown)
+  unknownCheck.type = 'checkbox'
+  unknownCheck.checked = filter.approachUnknown
+  unknown.append(T.approachUnknown)
+  unknownCheck.addEventListener('change', () => {
+    filter.approachUnknown = unknownCheck.checked
+    applyFilter()
   })
+  const grade = rangeSlider({ label: T.grade, labels: LADDER, ticks: ['≤3', '5a', '6a', '7a', '8a', '9a'],
+    text: i => LADDER[i], minKey: 'min', maxKey: 'max', names: [T.min, T.max] })
 
   function sync () {
+    aspectChips.forEach((chip, i) => chip.setAttribute('aria-pressed', filter.aspects.includes(ASPECTS[i])))
+    kidsChips.forEach((chip, i) => chip.setAttribute('aria-pressed', filter.kids === KIDS_MODES[i]))
     chips.forEach((chip, i) => chip.setAttribute('aria-pressed', filter.styles.includes(STYLES[i])))
-    for (const [end, { input, bubble }] of [['min', low], ['max', high]]) {
-      input.value = filter[end]
-      input.setAttribute('aria-valuetext', LADDER[filter[end]])
-      bubble.textContent = LADDER[filter[end]]
-      bubble.style.left = pos(filter[end])
-    }
-    // Close together: let the bubbles lean outwards instead of covering each other
-    const close = filter.max - filter.min < 5
-    low.bubble.style.transform = close ? 'translateX(-90%)' : ''
-    high.bubble.style.transform = close ? 'translateX(-10%)' : ''
-    // Both handles at the top end: keep the lower one reachable
-    low.input.style.zIndex = filter.min > LAST / 2 ? 2 : 1
-    high.input.style.zIndex = filter.min > LAST / 2 ? 1 : 2
-    fill.style.left = pos(filter.min)
-    fill.style.right = `${100 - filter.max / LAST * 100}%`
+    approach.update()
+    grade.update()
+    unknownCheck.checked = filter.approachUnknown
   }
 
   const foot = make('div', 'tcg-filter__status', root)
@@ -812,7 +1057,8 @@ function addPanel () {
   const reset = make('button', '', foot, T.reset)
   reset.type = 'button'
   reset.addEventListener('click', () => {
-    Object.assign(filter, { styles: [], min: 0, max: LAST })
+    Object.assign(filter, { styles: [], min: 0, max: LAST, aspects: [], kids: 'all',
+      approachMin: 0, approachMax: LONGEST, approachUnknown: true })
     sync()
     applyFilter()
   })
@@ -822,7 +1068,7 @@ function addPanel () {
 }
 
 addPanel()
-if (isAreaList && mainList && !(isFiltering() && pagination().last <= MAX_PAGES)) loadNeighbours(mainList)
+if (isAreaList && mainList && !ownList() && !(isFiltering() && pagination().last <= MAX_PAGES)) loadNeighbours(mainList)
 applyFilter()
 
 // Re-group when more tiles arrive (filters, dynamically loaded results)
