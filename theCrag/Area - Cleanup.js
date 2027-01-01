@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         theCrag – Area - Cleanup
 // @namespace    https://github.com/killakalle/userscripts
-// @version      1.7.1
-// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, and show the main sun/shade switch time on the sun/shade bar, with 24-hour times in the Sun Shade modal
+// @version      1.8.0
+// @description  Hide unneeded sections, internal tags, auto-expand descriptions on crag/area overview pages, definitively fix mobile overflow, show the number of areas next to the route count, and show the main sun/shade switch time on the sun/shade bar, with 24-hour times in the Sun Shade modal
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
 // @match        https://www.thecrag.com/en/climbing/*
@@ -38,7 +38,8 @@
     sunShadeMarker: true,
     sunShade24h: true,
     routeListIcons: true,
-    streamlineHeader: true
+    streamlineHeader: true,
+    addAreaCount: true
   }
 
   /* ==================== HELPERS ==================== */
@@ -623,6 +624,48 @@
     })
   }
 
+  /* ==================== AREA COUNT ==================== */
+
+  // "606 routes  36 areas" in the heading. The count comes from the areas list
+  // itself, so it includes nested sectors and matches the page it links to.
+  let areaCountRequested = false
+
+  function addAreaCount () {
+    if (!CONFIG.addAreaCount || areaCountRequested) return
+
+    const routesLink = $('h1 .heading__byline .info a[href$="/routes"]')
+    const nid = document.body.dataset.nid
+    if (!routesLink || !nid) return
+    // the side menu shows whether there are sub areas at all; skip the
+    // request for single crags
+    const current = $('li.selected > a[data-nid="' + nid + '"]')
+    if (!current || !$(':scope > ul > li > a[data-nid]', current.parentElement)) return
+    areaCountRequested = true
+
+    const href = routesLink.getAttribute('href').replace(/\/routes$/, '/areas')
+    fetch(href)
+      .then(res => (res.ok ? res.text() : ''))
+      .then(html => {
+        // "Mostrando los 16 zonas", "Showing 1 - 30 out of 36 areas",
+        // "Mostrando 1 - 30 de más de 10,000 zonas"
+        const text = new DOMParser()
+          .parseFromString(html, 'text/html')
+          .body.textContent.replace(/\s+/g, ' ')
+        const sentence = /(?:Mostrando|Showing) [^:!?]{0,50}?\d (zonas?|areas?)\b/.exec(text)
+        if (!sentence) return
+        const count = sentence[0].match(/\d[\d.,]*(?= (?:zonas?|areas?)$)/)[0]
+        const more = /más de|more than/.test(sentence[0]) ? '+' : ''
+
+        const link = document.createElement('a')
+        link.href = href
+        link.style.marginLeft = '10px'
+        link.innerHTML = '<i class="icon-sitemap"></i> '
+        link.append(count + more + ' ' + sentence[1])
+        routesLink.after(link)
+      })
+      .catch(() => {})
+  }
+
   /* ==================== RUN ==================== */
 
   function init () {
@@ -642,6 +685,7 @@
     convertSunShadeTimes()
     addRouteListIcons()
     streamlineHeader()
+    addAreaCount()
   }
 
   init()
