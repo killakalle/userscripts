@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         theCrag - Topo Enhancement
 // @namespace    https://github.com/killakalle/userscripts
-// @version      2.11.3
+// @version      2.11.4
 // @description  Show grades, tick icons and list indicators directly on topo. Draws topo lines, anchors and labels thinner/smaller, also in the topo editor.
 // @author       killakalle
 // @match        https://www.thecrag.com/es/escalar/*
@@ -476,9 +476,10 @@
    * theCrag's tap-to-zoom scales the topo in place (no pan, stuck in the top
    * part of a portrait screen). On touch devices a tap on the topo now opens a
    * full screen viewer instead: pinch to zoom, drag to pan, double tap to
-   * zoom in / out, X to close. It asks the phone to go landscape; where that
-   * is not allowed (iOS, or a locked rotation) a wide topo is turned 90° so
-   * it still fills the screen. MOBILE_VIEWER = false restores theCrag's zoom.
+   * zoom in / out, X to close. For a wide topo it asks the phone to go
+   * landscape; where that is not allowed (iOS, or a locked rotation) the topo
+   * is turned 90° so it still fills the screen. Upright and roughly square
+   * topos are not rotated. MOBILE_VIEWER = false restores theCrag's zoom.
    */
   const MOBILE_VIEWER = true
 
@@ -489,6 +490,8 @@
     const w0 = canvas.offsetWidth,
       h0 = canvas.offsetHeight
     if (!w0 || !h0) return
+    // only wide topos gain from landscape; upright phone photos do not
+    const wide = w0 > h0 * 1.1
 
     // static copy of the topo, including our grade / tick badges
     const shell = document.createElement('div')
@@ -553,7 +556,7 @@
       const vw = window.innerWidth,
         vh = window.innerHeight
       // a wide topo on a portrait screen is turned sideways
-      rotated = vh > vw && w0 > h0 * 1.1
+      rotated = vh > vw && wide
       W = rotated ? vh : vw
       H = rotated ? vw : vh
       stage.style.cssText = `width:${W}px;height:${H}px;${
@@ -668,11 +671,14 @@
     window.addEventListener('resize', layout)
     layout()
 
-    // best effort: real fullscreen + landscape (Android Chrome); the 90°
-    // turn above covers phones that refuse
+    // best effort: real fullscreen, plus landscape for wide topos (Android
+    // Chrome); the 90° turn above covers phones that refuse
     try {
       const req = root.requestFullscreen?.()
-      req?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {}))
+      if (wide)
+        req?.then?.(() =>
+          screen.orientation?.lock?.('landscape').catch(() => {})
+        )
       req?.catch?.(() => {})
     } catch (e) {}
   }
