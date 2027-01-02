@@ -2,7 +2,7 @@
 // @name         theCrag - Log ascent - Modern form
 // @namespace    https://github.com/killakalle/userscripts
 // @author       killakalle
-// @version      0.1.0
+// @version      0.1.1
 // @description  Compact, modern "Registrar ascensión" form: two columns on desktop, one on phones, colour-coded tick tiles, auto-growing comments, attempts 1–4, tag chips and an Avanzado expander. Restyles theCrag's own controls, so saving works as before. A "Formulario original" link switches back and is remembered.
 // @match        https://www.thecrag.com/*
 // @icon         https://www.google.com/s2/favicons?domain=thecrag.com
@@ -406,8 +406,13 @@
 
   const grow = ta => {
     if (!ta || !ta.offsetParent) return // collapsed: measure when it opens
+    // Measuring collapses the box for a moment, which shortens the form and
+    // makes the browser pull the scroll position up. Put it back afterwards.
+    const body = ta.closest('.modal-body')
+    const top = body ? body.scrollTop : 0
     ta.style.height = 'auto'
     ta.style.height = ta.scrollHeight + 2 + 'px'
+    if (body) body.scrollTop = top
   }
 
   // ------------------------------------------------------------ build
